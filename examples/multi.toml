@@ -1,0 +1,75 @@
+# Three TCP listeners sharing one session. Set TSUBASA_PASSWORD first.
+# Access to another tunnel client requires -client-to-client on the server.
+[session]
+server = "hub.example:15300"
+startup-timeout = "20s"
+keepalive = "15s"
+failover = "5s"
+
+[wire]
+transport = "udp"  # Multiple paths require UDP.
+paths = 1
+mtu = 1452
+calibrate = true
+pmtu = true
+window = "auto"
+policy = "auto"
+obfs = false
+
+[stream]
+max-rate = "none"  # Shared outbound stream rate, not a packet limit.
+tail-repair = true
+stream-window = "8MiB"
+conn-window = "32MiB"
+stream-send-buffer = "8MiB"
+
+[packet]
+tun-addr = "10.77.0.3/24"  # Replace with a unique, authorized address.
+tun-mtu = 1380
+packet-timeout = "10s"
+# packet-dns = "10.77.0.1"  # IPv4 DNS server for domain targets over packets.
+reorder = true
+reorder-depth = 256
+reorder-hold = "40ms"
+cc = false
+cc-compete = false
+
+[fec]
+fec = false  # Packet FEC is independent of stream repairs.
+fec-gen = 16
+fec-min = 0
+fec-max = 0
+fec-target = 0.001
+harq = true
+
+[defaults]
+mode = "auto"
+max-conns = 128  # Across all TCP listeners.
+idle-timeout = "5m"
+
+[logging]
+log-level = "info"       # debug, info, warn or error
+log-format = "text"      # text or json
+log-file = ""            # Empty means stderr.
+log-connections = false
+stats-interval = "30s"   # 0s to disable; otherwise at least 1s.
+v = false
+report = "0s"
+
+[forward-web]
+listen = "127.0.0.1:18080"
+target = "10.77.0.1:8080"
+max-conns = 64
+
+[forward-storage]
+listen = "127.0.0.1:19000"
+target = "10.77.0.2:9000"
+mode = "stream"
+idle-timeout = "30m"
+max-conns = 16
+
+[forward-api]
+listen = "127.0.0.1:18443"
+target = "10.77.0.2:8443"
+mode = "packet"
+max-conns = 32

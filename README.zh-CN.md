@@ -1,0 +1,52 @@
+# tsubasa-forward
+
+[English](README.md)
+
+基于 [Tsubasa](https://github.com/AFK-in-RL/tsubasa) 的独立非官方端口转发客户端。多个本地 TCP、UDP 单播端口共用一个客户端会话。只监听回环地址，不需要客户端系统 TUN 或 SOCKS 代理。同一主机上的其他进程也能访问这些端口。
+
+## 快速开始
+
+需要 Go 1.27.3 或更高版本。以下命令在仓库根目录执行：
+
+```sh
+go build -o tsubasa-forward ./cmd/tsubasa-forward
+./tsubasa-forward -version
+./tsubasa-forward -config examples/tcp.toml -check
+```
+
+选择 [TCP 单端口](examples/tcp.toml)、[多端口](examples/multi.toml) 或 [同端口 TCP/UDP](examples/udp.toml) 示例，复制为本地配置 `client.toml`，再替换服务端地址、目标及隧道地址。请勿在示例中填写真实凭据。
+
+```sh
+./tsubasa-forward -config client.toml -check
+./tsubasa-forward -config client.toml
+```
+
+`-check` 只检查配置，不启动监听、不解析域名、不验证远端身份。启动前请在环境中提供 `TSUBASA_PASSWORD`，或在配置文件中设置 `password`；非空环境变量优先。Unix 上含 `password` 键的文件需限制权限，例如 `chmod 600 client.toml`。
+
+## 选择转发路径
+
+| 业务 | 优先路径 | 备用路径 |
+| --- | --- | --- |
+| TCP | `mode = "stream"`：每条连接一个可靠流 | `mode = "packet"`：隧道内 TCP/IP |
+| UDP | `udp-mode = "datagram"`：每个本地来源一个数据报流 | `udp-mode = "packet"`：隧道内 UDP/IP |
+
+默认 `auto` 只在远端不具备对应能力时回退，不会因目标拒绝、超时或连接重置而重放数据或改走直连。严格 `stream` 或 `datagram` 映射要求服务端支持相应能力并开启 `-streams`。`transport` 选择底层承载，与业务模式独立。
+
+- 使用 Packet 或自动回退时，分配服务端授权且唯一的 `tun-addr`。用户态协议栈按需启动。域名目标需配置隧道内可达的 IPv4 `packet-dns` 用于 A 查询；IPv6 目标需要额外的内部 IPv6 地址。访问外网还需出口转发和路由支持。
+- 目标为另一隧道客户端时，服务端需允许客户端互访。Stream 和 Datagram 使用服务端的源地址；如对端需要识别隧道内源 IP，选择 Packet。
+- UDP 保持消息边界，不保证到达或有序。超过队列或报文预算的数据报可能丢弃。不支持广播和组播。
+- 本地端口连通不等于远端目标连接成功。应用层 TLS 仍应验证真实业务域名。
+
+## 配置与重载
+
+使用上游 TOML 子集。单端口可用顶层 `listen`、`target` 和可选 `network`；多端口使用 `[forward-NAME]`，不能混用两种形式。默认 `network = "tcp"`。TCP 和 UDP 可以使用相同的端口号。`[defaults]` 和 `[udp]` 分别设置 TCP、UDP 全局限额，各映射可另设上限。显式命令行模式和超时参数优先。运行 `-h` 查看可用参数。
+
+Linux 下可向以 `-config` 启动的进程发送 `SIGHUP`。解析校验、绑定新端口或打开日志失败时保留原运行配置。已有 TCP 连接保留旧目标；UDP 改名、改目标或改模式会清理对应流，可能丢失在途响应。降低限额不会踢掉已有连接。修改凭据、会话、底层传输、Packet 栈、FEC、Stream 参数或 `report` 需要重启。
+
+初次握手成功后，`session_established` 信息日志会列出本地客户端和 Tsubasa 库版本、配置的服务器和传输方式，以及实际协商的 `streams` 和 `datagrams` 能力。`packet_configured` 仅表示已配置隧道内地址，不代表已发生回退。远端不通告其发布版本。
+
+日志默认写入标准错误。`log-format = "json"` 逐行输出 JSON，`log-file` 应为私有普通文件；轮转后可发送 `SIGHUP` 重新打开。详细日志可能包含网络地址。`stats-interval` 控制累计统计；TCP 字节在连接结束后结算，UDP `sent` 只表示提交给底层，不代表远端已收到。
+
+## 许可与来源
+
+项目采用 [PolyForm Noncommercial 1.0.0](LICENSE)。Packet 网络栈改编自 [Yamabiko](https://github.com/AFK-in-RL/yamabiko/blob/v300.04/internal/netstack/originate.go)。分发时请一并保留许可、[版权声明](NOTICE) 和 [第三方许可](THIRD-PARTY-LICENSES.txt)。

@@ -1,0 +1,31 @@
+# Build and test output
+/bin/
+/dist/
+/tsubasa-forward
+*.exe
+*.test
+*.out
+*.prof
+*.log
+*.log.*
+
+# Local configuration and secrets. Only published examples are tracked.
+*.toml
+!/examples/tcp.toml
+!/examples/multi.toml
+!/examples/udp.toml
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.local
+/go.work
+/go.work.sum
+
+# Editors and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

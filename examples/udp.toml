@@ -1,0 +1,28 @@
+# Forward DNS over UDP and TCP on the same local port.
+# Set TSUBASA_PASSWORD and replace the example addresses before use.
+[session]
+server = "hub.example:15300"
+
+[packet]
+tun-addr = "10.77.0.3/24"  # Unique address authorized for packet fallback.
+
+[udp]
+udp-mode = "auto"         # auto, datagram or packet
+udp-idle-timeout = "60s"
+max-flows = 128           # Across all UDP listeners.
+
+[logging]
+stats-interval = "30s"
+log-format = "json"
+
+[forward-dns-udp]
+network = "udp"
+listen = "127.0.0.1:1053"
+target = "10.77.0.1:53"
+max-flows = 64            # This listener only.
+
+[forward-dns-tcp]
+network = "tcp"
+listen = "127.0.0.1:1053"
+target = "10.77.0.1:53"
+mode = "auto"
