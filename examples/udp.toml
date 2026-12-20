@@ -1,5 +1,7 @@
 # Forward DNS over UDP and TCP on the same local port.
-# Set TSUBASA_PASSWORD and replace the example addresses before use.
+# See ../DEPLOYMENT.md. Set TSUBASA_PASSWORD to the matching peer password.
+# Both mappings can fall back to packets. Server peers.toml: ips = ["10.77.0.3"].
+# The server must run a DNS service on 10.77.0.1:53 (UDP and TCP).
 [session]
 server = "hub.example:15300"
 

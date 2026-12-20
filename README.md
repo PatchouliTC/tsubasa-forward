@@ -13,6 +13,10 @@ these listeners.
 > [!IMPORTANT]
 > **We strongly recommend reading the [full configuration example](examples/full-config.toml) and running `tsubasa-forward` with `-config`.** Copy the example to `client.toml`, keep only the mappings you need, and replace the example addresses. Run `./tsubasa-forward -config client.toml -check` before starting.
 
+See the [server and client deployment guide](DEPLOYMENT.md) for a matching
+`tsubasa-tun` server, peer and client. All examples enable automatic packet
+fallback. The client address must be authorized by the peer's `ips` entry.
+
 ## Run a TCP forward from the command line
 
 From the repository root, with `TSUBASA_PASSWORD` set to the password for your
@@ -20,13 +24,13 @@ server, run:
 
 ```sh
 go build -o tsubasa-forward ./cmd/tsubasa-forward
-./tsubasa-forward -server hub.example:15300 -listen 127.0.0.1:15302 \
-  -target 10.77.0.1:8080 -mode stream
+./tsubasa-forward -server hub.example:15300 -listen 127.0.0.1:18080 \
+  -target 10.77.0.1:8080 -mode auto -tun-addr 10.77.0.3/24
 ```
 
 Replace `hub.example:15300` with a `tsubasa-tun` server running with `-streams`
 and `10.77.0.1:8080` with a service reachable from that server. Connect your
-application to `127.0.0.1:15302`. The server opens a new connection to the
+application to `127.0.0.1:18080`. In stream mode the server opens a new connection to the
 fixed target. A local connection alone does not confirm that the target is
 reachable. For TLS, the application still needs to verify the service's name.
 

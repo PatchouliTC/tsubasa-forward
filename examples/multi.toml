@@ -1,5 +1,6 @@
 # Three TCP listeners sharing one session. Set TSUBASA_PASSWORD first.
-# Access to another tunnel client requires -client-to-client on the server.
+# All inherit mode = "auto". Each target is a service on the hub itself.
+# See ../DEPLOYMENT.md. Server peers.toml: ips = ["10.77.0.3"].
 [session]
 server = "hub.example:15300"
 startup-timeout = "20s"
@@ -63,13 +64,11 @@ max-conns = 64
 
 [forward-storage]
 listen = "127.0.0.1:19000"
-target = "10.77.0.2:9000"
-mode = "stream"
+target = "10.77.0.1:9000"
 idle-timeout = "30m"
 max-conns = 16
 
 [forward-api]
 listen = "127.0.0.1:18443"
-target = "10.77.0.2:8443"
-mode = "packet"
+target = "10.77.0.1:8443"
 max-conns = 32

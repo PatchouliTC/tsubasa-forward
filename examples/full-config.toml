@@ -11,8 +11,10 @@
 # 4. Start: ./tsubasa-forward -config client.toml
 #
 # -check is offline: it does not bind ports, resolve hosts or check credentials.
-# All mappings share one client. This example includes a strict stream mapping
-# and a peer mapping: read their requirements below before starting it.
+# See ../DEPLOYMENT.md for the matching server and peers.toml (ips = ["10.77.0.3"]).
+# All examples use the same client identity: run one at a time.
+# TCP prefers Stream and UDP prefers Datagram. Both can fall back to packets.
+# Targets are services on the server itself. No additional peer or gateway needed.
 # Durations use Go syntax (e.g. "500ms", "10s", "5m", "1h30m").
 
 [session]
@@ -171,14 +173,12 @@ udp-idle-timeout = "30s"
 network = "tcp"
 listen = "127.0.0.1:18080"
 target = "10.77.0.1:8080"
-# Require a server with -streams. This prevents the entire client from starting
-# on a packet-only hub. Remove this mapping or use auto if that is not wanted.
-mode = "stream"
+# Override per mapping if needed. Keep auto for packet fallback.
+mode = "auto"
 
-[forward-peer]
+[forward-telemetry]
 network = "udp"
 listen = "127.0.0.1:15000"
-target = "10.77.0.2:5000"
-# Force IP packets so the peer sees the configured tunnel address. The hub
-# must allow client-to-client traffic and the peer must have registered its IP.
-udp-mode = "packet"
+target = "10.77.0.1:5000"
+# Prefer a datagram flow. Use packet only if the capability is unavailable.
+udp-mode = "auto"
