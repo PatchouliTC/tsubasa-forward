@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"os"
 	"reflect"
@@ -32,13 +33,18 @@ type manager struct {
 	perName map[string]int
 	max     int
 	counts  totals
+	reasons map[string]int64 // TCP failures; protected by mu
 	wg      sync.WaitGroup
 	failed  chan error
 }
 
 func newManager(parent context.Context, r routes, l *eventLog) *manager {
 	ctx, cancel := context.WithCancel(parent)
-	return &manager{ctx: ctx, cancel: cancel, routes: r, log: l, ports: map[string]*listenerState{}, perName: map[string]int{}, failed: make(chan error, 1)}
+	return &manager{
+		ctx: ctx, cancel: cancel, routes: r, log: l,
+		ports: map[string]*listenerState{}, perName: map[string]int{},
+		reasons: make(map[string]int64), failed: make(chan error, 1),
+	}
 }
 func (m *manager) shutdown() {
 	m.cancel()
@@ -54,13 +60,14 @@ func (m *manager) shutdown() {
 func (m *manager) stats() {
 	m.mu.Lock()
 	s := m.counts
+	reasons := maps.Clone(m.reasons)
 	m.mu.Unlock()
 	samples := []metrics.Sample{{Name: "/gc/cycles/total:gc-cycles"}, {Name: "/memory/classes/heap/objects:bytes"}}
 	metrics.Read(samples)
 	m.log.info("stats", "udp", m.udp.snapshot(),
 		"active", s.active, "accepted", s.accepted, "rejected", s.rejected,
 		"stream", s.streams, "packet", s.packets, "fallback", s.fallback,
-		"failed", s.failed, "completed", s.completed, "up_bytes", s.up, "down_bytes", s.down,
+		"failed", s.failed, "failed_by_reason", reasons, "completed", s.completed, "up_bytes", s.up, "down_bytes", s.down,
 		"goroutines", runtime.NumGoroutine(), "gc_cycles", samples[0].Value.Uint64(),
 		"heap_objects_bytes", samples[1].Value.Uint64())
 }
@@ -188,6 +195,10 @@ func (m *manager) forward(f mapping, id int64, a net.Conn) {
 		m.log.info("accepted", "mapping", f.name, "id", id, "path", path)
 		up, down, err = bridge(m.ctx, a, b, f.idle)
 	}
+	var reason string
+	if err != nil {
+		reason = failureReason(err, path)
+	}
 	m.mu.Lock()
 	m.counts.active--
 	m.perName[f.name]--
@@ -199,13 +210,14 @@ func (m *manager) forward(f mapping, id int64, a net.Conn) {
 	failed := err != nil && m.ctx.Err() == nil
 	if failed {
 		m.counts.failed++
+		m.reasons[reason]++
 	} else {
 		m.counts.completed++
 	}
 	m.mu.Unlock()
 	fields := []any{"mapping", f.name, "id", id, "route", path, "up_bytes", up, "down_bytes", down, "elapsed_ms", time.Since(start).Milliseconds()}
 	if failed {
-		m.log.warn("connection_error", append(fields, "error", err.Error())...)
+		m.log.warn("connection_error", append(fields, "reason", reason, "error", err.Error())...)
 	} else {
 		m.log.info("closed", fields...)
 	}

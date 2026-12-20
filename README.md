@@ -57,6 +57,16 @@ listeners together. An existing instance on those ports will cause a conflict.
 It releases the ports on exit and does not authenticate, resolve application
 targets, or test peer permissions, tunnel DNS, reachability or FakeTCP privileges.
 
+Each TCP `connection_error` includes a `reason` and the underlying `error`.
+The cumulative `failed_by_reason` map sums to `failed` (absent keys are zero).
+It separates `client_reset`, `target_reset`, `socket_reset` (side unknown),
+`connection_refused`, `connect_timeout`, `idle_timeout`, `io_timeout`,
+`stream_unavailable`, `session_interrupted`, `stream_reset`, `open_error`
+and `io_error`. A client cancellation still counts. A stream reset alone does
+not prove that a target reset its socket. Stream close/reset classification is
+best effort because Tsubasa 300.05 does not export those error types.
+Shutdown, admission rejections and UDP counters remain separate from TCP failures.
+
 Process statistics include `goroutines`, cumulative `gc_cycles` and
 `heap_objects_bytes` (Go heap objects, not total resident memory).
 

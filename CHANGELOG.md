@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.2.0
+
+- Add a TCP `reason` to `connection_error` and cumulative `failed_by_reason` to `stats`. Retain the original error and total failure count.
 
 - Update Tsubasa to 300.05 (Go module v1.300.5); wire protocol 1 is unchanged.
 

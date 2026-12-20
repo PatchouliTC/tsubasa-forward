@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -26,8 +27,10 @@ func (w activeWriter) Write(b []byte) (int, error) {
 
 func bridge(ctx context.Context, a, b net.Conn, idle time.Duration) (int64, int64, error) {
 	var once sync.Once
-	abort := func() {
+	var expired atomic.Bool
+	abort := func(idleTimeout bool) {
 		once.Do(func() {
+			expired.Store(idleTimeout)
 			if r, ok := b.(interface{ Reset(byte) }); ok {
 				r.Reset(1)
 			}
@@ -35,11 +38,11 @@ func bridge(ctx context.Context, a, b net.Conn, idle time.Duration) (int64, int6
 			b.Close()
 		})
 	}
-	stop := context.AfterFunc(ctx, abort)
+	stop := context.AfterFunc(ctx, func() { abort(false) })
 	defer stop()
 	var timer *time.Timer
 	if idle > 0 {
-		timer = time.AfterFunc(idle, abort)
+		timer = time.AfterFunc(idle, func() { abort(true) })
 		defer timer.Stop()
 	}
 	type result struct {
@@ -71,9 +74,12 @@ func bridge(ctx context.Context, a, b net.Conn, idle time.Duration) (int64, int6
 		r := <-done
 		counts[r.idx] = r.n
 		if r.err != nil && first == nil {
-			first = r.err
-			abort()
+			abort(false)
+			first = &transferError{err: r.err, upload: r.idx == 0}
 		}
+	}
+	if expired.Load() {
+		first = errIdleTimeout
 	}
 	return counts[0], counts[1], first
 }

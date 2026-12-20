@@ -30,6 +30,14 @@ go build -o tsubasa-forward ./cmd/tsubasa-forward
 
 启动前可单独执行 `./tsubasa-forward -config client.toml -check-runtime`。该选项与 `-check` 互斥：要求已填写密码，在启动超时内解析服务端地址，同时短暂绑定全部 TCP/UDP 端口，成功或失败后释放。已运行实例占用同一端口时会报告冲突。不会解析业务目标、连接服务端或验证密码、Peer 地址授权、隧道内 DNS、业务可达性或 FakeTCP 权限。热重载前仍应使用 `-check`。
 
+TCP 的 `connection_error` 保留原始 `error`，并新增 `reason`。累计 `failed_by_reason` 各项之和等于 `failed`，未出现的类别视为零。客户端取消仍计入失败；正常停机、限额拒绝及 UDP 错误不计入 TCP 失败。
+
+- `client_reset`、`target_reset`、`socket_reset`：本地应用侧、目标侧或方向无法确定的连接重置/断管。
+- `connect_timeout`、`idle_timeout`、`io_timeout`：建连、空闲或读写超时。
+- `connection_refused`、`stream_unavailable`：明确的连接拒绝或缺少流能力。
+- `session_interrupted`、`stream_reset`：流连接关闭或单流重置。上游 300.05 未公开对应错误类型，按已知错误识别；无法仅靠流重置判断目标拒绝或复位。
+- `open_error`、`io_error`：未归类的打开失败或传输错误。
+
 进程统计中的 `goroutines` 为当前协程数，`gc_cycles` 为累计 GC 周期数，`heap_objects_bytes` 为 Go 堆对象占用，不等于 RSS。
 
 ## 选择转发路径
