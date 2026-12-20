@@ -1,0 +1,184 @@
+# tsubasa-forward — complete configuration reference
+#
+# Client baseline: Tsubasa 300.04 (github.com/AFK-in-RL/tsubasa v1.300.4).
+# Wire protocol: 1. This is the local library version, NOT the server release.
+# tsubasa-forward has its own version. Run `tsubasa-forward -version` to see both.
+# Reference: https://github.com/AFK-in-RL/tsubasa/tree/v300.04
+#
+# 1. Copy this example to client.toml. Do not edit the tracked copy with secrets.
+# 2. Replace the server, tunnel address and targets. Delete unused mappings.
+# 3. Check: ./tsubasa-forward -config client.toml -check
+# 4. Start: ./tsubasa-forward -config client.toml
+#
+# -check is offline: it does not bind ports, resolve hosts or check credentials.
+# All mappings share one client. This example includes a strict stream mapping
+# and a peer mapping: read their requirements below before starting it.
+# Durations use Go syntax (e.g. "500ms", "10s", "5m", "1h30m").
+
+[session]
+# Tsubasa endpoint (host:port), not the service being forwarded.
+server = "hub.example:15300"
+# Shared authentication password. A nonempty TSUBASA_PASSWORD takes precedence.
+# If you uncomment this key in your private copy, use chmod 600 on Unix.
+# password = ""
+# Maximum wait for initial endpoint resolution and the Tsubasa handshake.
+startup-timeout = "20s"
+# Session keepalive interval. "0s" disables keepalives.
+keepalive = "15s"
+# Inbound silence threshold used by Tsubasa's path failure detection.
+# This is not a timeout for individual forwarded connections.
+failover = "5s"
+
+[wire]
+# Outer transport, independent of the application's network and forwarding mode.
+# udp | faketcp | auto. Auto starts on UDP. FakeTCP requires OS support and
+# privileges. This client requires an IPv4 server for faketcp and auto.
+transport = "udp"
+# Number of paths in the shared session (1..16); only udp permits more than one.
+paths = 1
+# Outer payload budget in bytes (1280..65507), not the inner IP interface MTU.
+mtu = 1452
+# Measure path characteristics after the handshake.
+calibrate = true
+# Discover path MTU during calibration. Ignored if calibration is disabled.
+pmtu = true
+# Packet-size range to avoid: "auto", "none" or "LO-HI" in IPv4 total bytes.
+# This is unrelated to stream flow-control windows. Calibration can update it.
+window = "auto"
+# Handling of packets in that range: auto chooses, padup pads, split fragments.
+policy = "auto"
+# Use the upstream packet obfuscation layer. Must match the server setting.
+obfs = false
+
+[stream]
+# Shared outbound stream rate budget, not a packet-mode or download limit.
+# "none" or "0" = unlimited. "40M" = 40,000,000 bits/s. Units: k, M, G.
+max-rate = "none"
+# Send proactive repair symbols for this end's stream traffic. Disabling this
+# does not disable recovery of missing reliable stream data.
+tail-repair = true
+# Flow-control and buffer sizes accept integer bytes or B/KiB/MiB/GiB, 64KiB..1GiB.
+# These are limits, not preallocations or a cap on total process memory.
+# Receive credit per reliable stream; must not exceed conn-window.
+stream-window = "8MiB"
+# Receive credit shared across all reliable streams on the connection.
+conn-window = "32MiB"
+# Maximum unsent data buffered per reliable stream before writes block.
+stream-send-buffer = "8MiB"
+
+[packet]
+# Packet mode and automatic fallback require a unique, server-authorized inner
+# IPv4 CIDR. No system TUN is created. For dual stack replace the next value
+# with "10.77.0.3/24,fd77::3/64". Never reuse another active client's address.
+tun-addr = "10.77.0.3/24"
+# MTU in bytes for the on-demand userspace IP stack (1280..1380).
+tun-mtu = 1380
+# Timeout for tunnel-side DNS and opening a packet-mode endpoint.
+packet-timeout = "10s"
+# Tunnel-reachable IPv4 resolver for A queries. Required for domain targets
+# with packet mode or configured fallback. Not needed for the IP targets below.
+# packet-dns = "10.77.0.1"
+# Resequence inbound tunnel packets before handing them to the IP stack.
+reorder = true
+# Maximum number of out-of-order packets to hold (1..65535).
+reorder-depth = 256
+# Wait for missing packets before skipping a gap. Allow time for FEC repairs.
+reorder-hold = "40ms"
+# Enable experimental packet congestion control, independent of stream pacing.
+cc = false
+# Compete with other traffic in packet congestion control. Requires cc = true.
+cc-compete = false
+
+[fec]
+# Enable packet forward error correction. Separate from stream stripe repairs.
+fec = false
+# Number of source packets per coding generation.
+fec-gen = 16
+# Minimum repair redundancy requested from the peer. Zero allows adaptation
+# down to no repairs on a clean path; it does not turn off FEC.
+fec-min = 0
+# Maximum repair redundancy per generation. Zero uses the generation size.
+fec-max = 0
+# Desired residual loss fraction after repair (0.001 = 0.1%), not a guarantee.
+fec-target = 0.001
+# Request additional repair symbols when both peers support FEC and HARQ.
+harq = true
+
+[defaults]
+# TCP: auto prefers reliable streams; stream requires them; packet forces IP.
+# Auto falls back only on missing capability, never on a reset or dial failure.
+mode = "auto"
+# Global concurrent TCP connection limit, also inherited by each TCP mapping.
+max-conns = 128
+# Close idle TCP connections after no progress in either direction; 0s disables.
+idle-timeout = "5m"
+
+[udp]
+# UDP: auto prefers datagrams; datagram requires them; packet forces IP.
+# Neither path guarantees delivery or order. Oversize datagrams may be dropped.
+udp-mode = "auto"
+# Reclaim a UDP flow after this much inactivity in both directions. Must be > 0.
+udp-idle-timeout = "60s"
+# Total simultaneous UDP flows across all listeners, independent of max-conns.
+max-flows = 128
+
+[logging]
+# Minimum event severity: debug | info | warn | error. Stats are info events.
+log-level = "info"
+# Output encoding: text or json (one event per line).
+log-format = "text"
+# Empty writes to stderr. Otherwise use a private regular file in an existing
+# directory. Relative paths start at the process working directory.
+log-file = ""
+# Include connection lifecycle events. Debug level or v also enables these.
+log-connections = false
+# Application counter interval. 0s disables; otherwise at least 1s.
+# TCP bytes settle on close. UDP sent counts submissions, not delivery.
+stats-interval = "30s"
+# Include verbose upstream diagnostics, which may contain endpoint addresses.
+v = false
+# Tsubasa link scorecard interval, separate from application counters; 0s disables.
+report = "0s"
+
+# One [forward-NAME] per local listener. Do not combine with top-level network,
+# listen or target. Explicit CLI mode and timeout flags override mapping values.
+# Limits apply both globally and per mapping. Only loopback listeners are allowed.
+# Linux SIGHUP reloads mappings, limits and application logs. Changing session,
+# wire, stream, packet, FEC or report settings requires restarting the process.
+
+[forward-dns-tcp]
+# Local application protocol. Omitting network selects TCP.
+network = "tcp"
+# Local IP and port that applications connect to. Use [::1]:1053 for IPv6.
+listen = "127.0.0.1:1053"
+# Fixed service reachable through the tunnel. Here the hub runs a DNS service.
+target = "10.77.0.1:53"
+# Additional connection ceiling for this listener only.
+max-conns = 32
+# Override the default TCP idle timeout for this mapping.
+idle-timeout = "1m"
+
+[forward-dns-udp]
+# UDP can share a numeric port with TCP, but not another UDP listener.
+network = "udp"
+listen = "127.0.0.1:1053"
+target = "10.77.0.1:53"
+# Per-listener UDP flow ceiling and inactivity timeout.
+max-flows = 64
+udp-idle-timeout = "30s"
+
+[forward-web]
+network = "tcp"
+listen = "127.0.0.1:18080"
+target = "10.77.0.1:8080"
+# Require a server with -streams. This prevents the entire client from starting
+# on a packet-only hub. Remove this mapping or use auto if that is not wanted.
+mode = "stream"
+
+[forward-peer]
+network = "udp"
+listen = "127.0.0.1:15000"
+target = "10.77.0.2:5000"
+# Force IP packets so the peer sees the configured tunnel address. The hub
+# must allow client-to-client traffic and the peer must have registered its IP.
+udp-mode = "packet"

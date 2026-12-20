@@ -10,7 +10,10 @@ one tsubasa client. Listeners bind only to loopback. The client needs neither a
 system TUN adapter nor a SOCKS proxy. Other processes on the same host can use
 these listeners.
 
-## Run a TCP forward
+> [!IMPORTANT]
+> **We strongly recommend reading the [full configuration example](examples/full-config.toml) and running `tsubasa-forward` with `-config`.** Copy the example to `client.toml`, keep only the mappings you need, and replace the example addresses. Run `./tsubasa-forward -config client.toml -check` before starting.
+
+## Run a TCP forward from the command line
 
 From the repository root, with `TSUBASA_PASSWORD` set to the password for your
 server, run:
@@ -99,6 +102,12 @@ Logs default to stderr. `log-format = "json"` writes one event per line. A
 Verbose logs can include network addresses. `stats-interval` enables process
 counters. TCP byte totals are updated when connections end. UDP `sent` counts
 local submissions, not confirmed deliveries.
+
+## Releases
+
+Download the archive for your OS and CPU from [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases). Each archive contains the executable, four configuration examples, both READMEs and license notices. Download `SHA256SUMS` alongside the archive. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS` before extracting it.
+
+For maintainers: pushing a version tag such as `v0.1.0` runs CI and publishes Linux, Windows and macOS builds for amd64 and arm64. Tags such as `v0.1.0-rc.1` publish a prerelease. Branch pushes and pull requests only run checks. To build archives locally without publishing, run `bash scripts/package.sh v0.1.0` on Linux with an empty `dist/` directory. The tag sets the client version, not the Tsubasa library version.
 
 ## Tests
 

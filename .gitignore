@@ -14,6 +14,7 @@
 !/examples/tcp.toml
 !/examples/multi.toml
 !/examples/udp.toml
+!/examples/full-config.toml
 .env
 .env.*
 *.pem

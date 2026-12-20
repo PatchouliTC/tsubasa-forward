@@ -4,6 +4,9 @@
 
 基于 [Tsubasa](https://github.com/AFK-in-RL/tsubasa) 的独立非官方端口转发客户端。多个本地 TCP、UDP 单播端口共用一个客户端会话。只监听回环地址，不需要客户端系统 TUN 或 SOCKS 代理。同一主机上的其他进程也能访问这些端口。
 
+> [!IMPORTANT]
+> **强烈建议使用者阅读[完整参考配置](examples/full-config.toml)，并以配置文件模式（`-config`）运行。** 请将示例复制为 `client.toml`，只保留需要的映射，替换示例地址后再用 `-check` 校验。
+
 ## 快速开始
 
 需要 Go 1.27.3 或更高版本。以下命令在仓库根目录执行：
@@ -46,6 +49,12 @@ Linux 下可向以 `-config` 启动的进程发送 `SIGHUP`。解析校验、绑
 初次握手成功后，`session_established` 信息日志会列出本地客户端和 Tsubasa 库版本、配置的服务器和传输方式，以及实际协商的 `streams` 和 `datagrams` 能力。`packet_configured` 仅表示已配置隧道内地址，不代表已发生回退。远端不通告其发布版本。
 
 日志默认写入标准错误。`log-format = "json"` 逐行输出 JSON，`log-file` 应为私有普通文件；轮转后可发送 `SIGHUP` 重新打开。详细日志可能包含网络地址。`stats-interval` 控制累计统计；TCP 字节在连接结束后结算，UDP `sent` 只表示提交给底层，不代表远端已收到。
+
+## 发布与下载
+
+在 [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases) 选择对应系统和架构的压缩包，同时下载 `SHA256SUMS`。Linux 下可在同一目录运行 `sha256sum --ignore-missing -c SHA256SUMS` 校验后再解压。每个包内含可执行程序、四份配置示例、双语文档和许可声明。
+
+维护者推送 `v0.1.0` 形式的标签后，CI 通过才会发布 Linux、Windows 和 macOS 的 amd64、arm64 构建。`v0.1.0-rc.1` 形式的标签会标记为预发布。普通分支推送及 PR 只执行检查。要在 Linux 本地试打包，请确保 `dist/` 为空，执行 `bash scripts/package.sh v0.1.0`，不会发布到 GitHub。标签只指定客户端版本，不改变 Tsubasa 库版本。
 
 ## 许可与来源
 
