@@ -50,6 +50,16 @@ authenticating. It warns if no password is set. A nonempty `TSUBASA_PASSWORD`
 overrides `password` in the file. On Unix, a file with a `password` key must
 not grant access to the group or others (`chmod 600 client.toml`).
 
+For local checks **before starting**, run `./tsubasa-forward -config client.toml -check-runtime`
+instead of `-check`. It requires a nonempty password, resolves only the tunnel
+server within the startup timeout and briefly binds all configured TCP and UDP
+listeners together. An existing instance on those ports will cause a conflict.
+It releases the ports on exit and does not authenticate, resolve application
+targets, or test peer permissions, tunnel DNS, reachability or FakeTCP privileges.
+
+Process statistics include `goroutines`, cumulative `gc_cycles` and
+`heap_objects_bytes` (Go heap objects, not total resident memory).
+
 Use the project's TOML subset: scalar keys and single-level tables. Either set
 `listen`, `target` and optionally `network` at the top level, or use one
 `[forward-NAME]` table per listener. Do not mix the two forms. `network` defaults

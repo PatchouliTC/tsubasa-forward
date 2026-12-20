@@ -25,6 +25,9 @@
 /go.work
 /go.work.sum
 
+# Local planning notes, not part of the public documentation
+/ROADMAP.local.md
+
 # Editors and OS files
 .idea/
 .vscode/

@@ -36,7 +36,7 @@ type options struct {
 	mode, tunAddr, dns           string
 	dialTimeout                  time.Duration
 	password                     string
-	check, version               bool
+	check, checkRuntime, version bool
 	listen, server, target, rate string
 	max, paths                   int
 	startup, idle                time.Duration
@@ -79,6 +79,12 @@ func main() {
 	}
 	if o.version {
 		printVersion()
+		return
+	}
+	if o.checkRuntime {
+		if err := checkRuntime(context.Background(), o, os.Stdout); err != nil {
+			log.Fatal(err)
+		}
 		return
 	}
 	if o.check {
@@ -162,25 +168,9 @@ func run(parent context.Context, o options, hup <-chan os.Signal) error {
 	defer cancel()
 	boot, end := context.WithTimeout(ctx, o.startup)
 	defer end()
-	host, port, _ := net.SplitHostPort(o.server)
-	addr, err := net.DefaultResolver.LookupNetIP(boot, "ip", host)
+	servers, err := resolveServers(boot, o)
 	if err != nil {
 		return err
-	}
-	if len(addr) == 0 {
-		return errors.New("no server address")
-	}
-
-	pn, _ := strconv.Atoi(port)
-	var servers []*net.UDPAddr
-	for _, ip := range addr {
-		if o.transport != "udp" && !ip.Unmap().Is4() {
-			continue
-		}
-		servers = append(servers, net.UDPAddrFromAddrPort(netip.AddrPortFrom(ip.Unmap(), uint16(pn))))
-	}
-	if len(servers) == 0 {
-		return errors.New("auto/faketcp require an IPv4 server")
 	}
 	common := o
 	common.mode = "stream" // per-mapping packet target requirements were checked by validateAll

@@ -69,7 +69,7 @@ func applyDoc(fs *flag.FlagSet, d *conf.Doc, o *options, private bool) error {
 			o.password = d.Str(k, "")
 			continue
 		}
-		if fs.Lookup(key) == nil || key == "config" || key == "check" || key == "version" {
+		if fs.Lookup(key) == nil || key == "config" || key == "check" || key == "check-runtime" || key == "version" {
 			return fmt.Errorf("unknown or CLI-only key %q", k)
 		}
 		if !explicit[key] {

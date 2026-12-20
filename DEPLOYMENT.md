@@ -2,7 +2,7 @@
 
 [Full client configuration reference](examples/full-config.toml)
 
-This Linux walkthrough uses Tsubasa **300.04** (`v1.300.4`, wire protocol 1) and the independent `tsubasa-forward` client. The example forwards to services on the server's own tunnel address. It does not route the client's whole network, enable NAT or allow traffic between peers.
+This Linux walkthrough uses Tsubasa **300.05** (`v1.300.5`, wire protocol 1) and the independent `tsubasa-forward` client. The example forwards to services on the server's own tunnel address. It does not route the client's whole network, enable NAT or allow traffic between peers.
 
 ```text
 Client application       tsubasa-forward       tsubasa-tun              Service on hub
@@ -12,7 +12,7 @@ Client application       tsubasa-forward       tsubasa-tun              Service 
 
 ## 1. Install and plan addresses
 
-Download the server from [Tsubasa 300.04](https://github.com/AFK-in-RL/tsubasa/releases/tag/v300.04) and the client from [tsubasa-forward Releases](https://github.com/PatchouliTC/tsubasa-forward/releases). Verify each archive against its own publisher's checksums. The client archive does **not** contain the server. With Go 1.27.3 or later, the server can also be installed using `go install github.com/AFK-in-RL/tsubasa/cmd/tsubasa-tun@v1.300.4`; build the client with `go build -o tsubasa-forward ./cmd/tsubasa-forward` from this repository.
+Download the server from [Tsubasa 300.05](https://github.com/AFK-in-RL/tsubasa/releases/tag/v300.05) and the client from [tsubasa-forward Releases](https://github.com/PatchouliTC/tsubasa-forward/releases). Verify each archive against its own publisher's checksums. The client archive does **not** contain the server. With Go 1.27.3 or later, the server can also be installed using `go install github.com/AFK-in-RL/tsubasa/cmd/tsubasa-tun@v1.300.5`; build the client with `go build -o tsubasa-forward ./cmd/tsubasa-forward` from this repository.
 
 - Use a tunnel subnet that does not overlap your LAN or other VPNs. `10.77.0.1/24` belongs to the **server**. Assign `10.77.0.3/24` to this **client**. Each concurrently active client needs a different address and password. All mappings within this process share them.
 - `hub.example:15300` stands for the server's reachable **outer** hostname or IP and UDP port. The client does not register its public IP. Allow this UDP port from authorized networks in the host and provider firewalls. Do not expose application ports publicly for this walkthrough.
@@ -112,6 +112,8 @@ unset TSUBASA_PASSWORD
 ```
 
 Alternatively, set `password` under `[session]` in the private file and unset `TSUBASA_PASSWORD` before starting. A nonempty environment variable wins. Use `-config` explicitly. The shipped examples reuse the same address: run one at a time. [multi.toml](examples/multi.toml) also assumes services on TCP 9000 and 8443; [udp.toml](examples/udp.toml) assumes DNS on TCP/UDP 53. No sample starts those services.
+
+Before the first start, `./tsubasa-forward -config client.toml -check-runtime` also checks for a nonempty password, resolves the server and temporarily binds the local ports. Do not run this against the ports of an active instance. It does not authenticate or validate the remote route; use the following end-to-end checks for that.
 
 ## 4. Verify both paths
 

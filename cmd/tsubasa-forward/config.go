@@ -29,6 +29,7 @@ func parseOptions(fs *flag.FlagSet, args []string) (options, error) {
 		return nil
 	})
 	fs.BoolVar(&o.check, "check", false, "validate configuration offline and exit")
+	fs.BoolVar(&o.checkRuntime, "check-runtime", false, "resolve server and test local binds without connecting")
 	fs.BoolVar(&o.version, "version", false, "show version")
 	fs.StringVar(&o.network, "network", "tcp", "single listener: tcp or udp")
 	fs.StringVar(&o.udpMode, "udp-mode", "auto", "UDP: auto, datagram or packet")
@@ -51,6 +52,9 @@ func parseOptions(fs *flag.FlagSet, args []string) (options, error) {
 
 	if err := fs.Parse(args); err != nil {
 		return options{}, err
+	}
+	if o.check && o.checkRuntime {
+		return options{}, errors.New("use either -check or -check-runtime, not both")
 	}
 	if o.version {
 		return o, nil

@@ -1,9 +1,9 @@
 # tsubasa-forward — complete configuration reference
 #
-# Client baseline: Tsubasa 300.04 (github.com/AFK-in-RL/tsubasa v1.300.4).
+# Client baseline: Tsubasa 300.05 (github.com/AFK-in-RL/tsubasa v1.300.5).
 # Wire protocol: 1. This is the local library version, NOT the server release.
 # tsubasa-forward has its own version. Run `tsubasa-forward -version` to see both.
-# Reference: https://github.com/AFK-in-RL/tsubasa/tree/v300.04
+# Reference: https://github.com/AFK-in-RL/tsubasa/tree/v300.05
 #
 # 1. Copy this example to client.toml. Do not edit the tracked copy with secrets.
 # 2. Replace the server, tunnel address and targets. Delete unused mappings.

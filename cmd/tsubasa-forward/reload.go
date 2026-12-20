@@ -10,6 +10,8 @@ import (
 	"net"
 	"os"
 	"reflect"
+	"runtime"
+	"runtime/metrics"
 	"sync"
 	"time"
 )
@@ -53,7 +55,14 @@ func (m *manager) stats() {
 	m.mu.Lock()
 	s := m.counts
 	m.mu.Unlock()
-	m.log.info("stats", "udp", m.udp.snapshot(), "active", s.active, "accepted", s.accepted, "rejected", s.rejected, "stream", s.streams, "packet", s.packets, "fallback", s.fallback, "failed", s.failed, "completed", s.completed, "up_bytes", s.up, "down_bytes", s.down)
+	samples := []metrics.Sample{{Name: "/gc/cycles/total:gc-cycles"}, {Name: "/memory/classes/heap/objects:bytes"}}
+	metrics.Read(samples)
+	m.log.info("stats", "udp", m.udp.snapshot(),
+		"active", s.active, "accepted", s.accepted, "rejected", s.rejected,
+		"stream", s.streams, "packet", s.packets, "fallback", s.fallback,
+		"failed", s.failed, "completed", s.completed, "up_bytes", s.up, "down_bytes", s.down,
+		"goroutines", runtime.NumGoroutine(), "gc_cycles", samples[0].Value.Uint64(),
+		"heap_objects_bytes", samples[1].Value.Uint64())
 }
 
 // Called by the control loop only. No live rule changes until every bind succeeds.

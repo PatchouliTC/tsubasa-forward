@@ -28,6 +28,10 @@ go build -o tsubasa-forward ./cmd/tsubasa-forward
 
 `-check` 只检查配置，不启动监听、不解析域名、不验证远端身份。启动前请在环境中提供 `TSUBASA_PASSWORD`，或在配置文件中设置 `password`；非空环境变量优先。Unix 上含 `password` 键的文件需限制权限，例如 `chmod 600 client.toml`。
 
+启动前可单独执行 `./tsubasa-forward -config client.toml -check-runtime`。该选项与 `-check` 互斥：要求已填写密码，在启动超时内解析服务端地址，同时短暂绑定全部 TCP/UDP 端口，成功或失败后释放。已运行实例占用同一端口时会报告冲突。不会解析业务目标、连接服务端或验证密码、Peer 地址授权、隧道内 DNS、业务可达性或 FakeTCP 权限。热重载前仍应使用 `-check`。
+
+进程统计中的 `goroutines` 为当前协程数，`gc_cycles` 为累计 GC 周期数，`heap_objects_bytes` 为 Go 堆对象占用，不等于 RSS。
+
 ## 选择转发路径
 
 | 业务 | 优先路径 | 备用路径 |
