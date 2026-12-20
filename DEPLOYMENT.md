@@ -36,8 +36,10 @@ streams = true
 client-to-client = false
 gateway = false
 fec = false
-obfs = false
+obfs = true
 ```
+
+This guide enables `streams = true` on the server and `obfs = true` on both ends. All four client examples use the same setting. If you connect to an existing server, match its `obfs` setting; changing it on the server requires updating all clients.
 
 Generate one long random secret per client, for example with `openssl rand -hex 32`. Transfer it privately to that client. Save the following as `/etc/tsubasa/peers.toml`, **replacing the placeholder**:
 
@@ -75,7 +77,7 @@ server = "hub.example:15300"
 
 [wire]
 transport = "udp"
-obfs = false
+obfs = true
 
 [packet]
 tun-addr = "10.77.0.3/24"

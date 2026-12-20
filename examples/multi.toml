@@ -15,7 +15,7 @@ calibrate = true
 pmtu = true
 window = "auto"
 policy = "auto"
-obfs = false
+obfs = true  # Must match the server.
 
 [stream]
 max-rate = "none"  # Shared outbound stream rate, not a packet limit.

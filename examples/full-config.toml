@@ -50,7 +50,7 @@ window = "auto"
 # Handling of packets in that range: auto chooses, padup pads, split fragments.
 policy = "auto"
 # Use the upstream packet obfuscation layer. Must match the server setting.
-obfs = false
+obfs = true
 
 [stream]
 # Shared outbound stream rate budget, not a packet-mode or download limit.

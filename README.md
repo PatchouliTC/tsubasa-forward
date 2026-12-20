@@ -25,10 +25,10 @@ server, run:
 ```sh
 go build -o tsubasa-forward ./cmd/tsubasa-forward
 ./tsubasa-forward -server hub.example:15300 -listen 127.0.0.1:18080 \
-  -target 10.77.0.1:8080 -mode auto -tun-addr 10.77.0.3/24
+  -target 10.77.0.1:8080 -mode auto -tun-addr 10.77.0.3/24 -obfs
 ```
 
-Replace `hub.example:15300` with a `tsubasa-tun` server running with `-streams`
+Replace `hub.example:15300` with a `tsubasa-tun` server running with `-streams -obfs`
 and `10.77.0.1:8080` with a service reachable from that server. Connect your
 application to `127.0.0.1:18080`. In stream mode the server opens a new connection to the
 fixed target. A local connection alone does not confirm that the target is

@@ -5,6 +5,9 @@
 [session]
 server = "hub.example:15300"
 
+[wire]
+obfs = true  # Must match the server.
+
 [packet]
 tun-addr = "10.77.0.3/24"  # Unique address authorized for packet fallback.
 

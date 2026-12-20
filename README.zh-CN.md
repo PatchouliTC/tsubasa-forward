@@ -7,7 +7,7 @@
 > [!IMPORTANT]
 > **强烈建议使用者阅读[完整参考配置](examples/full-config.toml)，并以配置文件模式（`-config`）运行。** 请将示例复制为 `client.toml`，只保留需要的映射，替换示例地址后再用 `-check` 校验。
 
-首次部署请先看[服务端、Peer 与客户端部署指南](DEPLOYMENT.md)。所有示例都使用自动回退模式，客户端的 `tun-addr` 必须与服务端为该密码授权的 `ips` 匹配。
+首次部署请先看[服务端、Peer 与客户端部署指南](DEPLOYMENT.md)。所有示例都启用 `obfs = true`，服务端与客户端必须一致。服务端保留 `streams = true`，客户端使用自动回退模式，`tun-addr` 必须与服务端为该密码授权的 `ips` 匹配。
 
 ## 快速开始
 

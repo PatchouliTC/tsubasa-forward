@@ -1,6 +1,7 @@
 # See ../DEPLOYMENT.md. Set TSUBASA_PASSWORD to the matching peer password.
 # Server peers.toml: ips = ["10.77.0.3"]. Replace hub.example before use.
 server = "hub.example:15300"
+obfs = true  # Must match the server.
 listen = "127.0.0.1:18080"
 target = "10.77.0.1:8080"  # TCP service on the server's TUN address.
 
