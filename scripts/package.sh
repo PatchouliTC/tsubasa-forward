@@ -37,7 +37,7 @@ for target in linux/amd64 linux/arm64 windows/amd64 windows/arm64 darwin/amd64 d
   fi
   cp README.md README.zh-CN.md DEPLOYMENT.md CHANGELOG.md LICENSE NOTICE THIRD-PARTY-LICENSES.txt "$dir/"
   # Explicit allowlist: never include a developer's private client.toml.
-  cp examples/{tcp,udp,multi,full-config,stream-only}.toml "$dir/examples/"
+  cp examples/{tcp,udp,multi,full-config,stream-only,groups}.toml "$dir/examples/"
   if [[ $os == windows ]]; then
     python3 -m zipfile -c "dist/$name.zip" "$dir"
     python3 -m zipfile -t "dist/$name.zip"

@@ -19,33 +19,33 @@ func TestRuntimeCheck(t *testing.T) {
 	}
 	defer busy.Close()
 	addr := busy.LocalAddr().String()
-	text := "server=\"127.0.0.1:15300\"\n"
+	text := "[[session]]\nname=\"hub\"\nserver=\"127.0.0.1:15300\"\npassword-env=\"TSUBASA_PASSWORD\"\n"
 	for _, network := range []string{"tcp", "udp"} {
-		text += "[forward-" + network + "]\nnetwork=" + network + "\nlisten=\"" + addr + "\"\ntarget=\"target.invalid:53\"\n"
+		text += "[[forward]]\nname=\"forward-" + network + "\"\nsession=\"hub\"\nnetwork=\"" + network + "\"\nlisten=\"" + addr + "\"\ntarget=\"target.invalid:53\"\n"
 	}
 	path := cfgPath(t, text)
 	if _, err := parseArgs("-config", path, "-check"); err != nil {
 		t.Fatal("offline validation should not bind", err)
 	}
-	o, err := parseArgs("-config", path, "-check-runtime")
-	if err != nil || !o.checkRuntime {
+	o, err := loadPlan(path, false)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := checkRuntime(t.Context(), o, io.Discard); err == nil || !strings.Contains(err.Error(), "forward-udp") {
+	if err := checkPlan(t.Context(), o, io.Discard); err == nil || !strings.Contains(err.Error(), "forward-udp") {
 		t.Fatalf("expected UDP conflict, got %v", err)
 	}
 	busy.Close()
 	for range 2 {
 		var out bytes.Buffer
-		if err := checkRuntime(t.Context(), o, &out); err != nil {
+		if err := checkPlan(t.Context(), o, &out); err != nil {
 			t.Fatal("probe leaked a listener or resolved an application target", err)
 		}
-		if !strings.Contains(out.String(), "tcp=1 udp=1") || strings.Contains(out.String(), o.password) {
+		if !strings.Contains(out.String(), "tcp=1 udp=1") || strings.Contains(out.String(), o.credentials["hub"]) {
 			t.Fatal("incorrect runtime status")
 		}
 	}
-	o.password = ""
-	if checkRuntime(t.Context(), o, io.Discard) == nil {
+	o.credentials["hub"] = ""
+	if checkPlan(t.Context(), o, io.Discard) == nil {
 		t.Fatal("missing password")
 	}
 }

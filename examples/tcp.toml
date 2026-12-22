@@ -1,18 +1,28 @@
-# Forward v0.3.0 / Tsubasa 310.29 / wire 2. Not for 300/301 servers.
+# Forward v0.4.0-rc.1 / Tsubasa 310.29 / wire 2. Not for 300/301 servers.
 # See ../DEPLOYMENT.md. Set TSUBASA_PASSWORD to the matching peer password.
 # Server peers.toml: ips = ["10.77.0.3"]. Replace hub.example before use.
+[[session]]
+name = "main"
+password-env = "TSUBASA_PASSWORD"
+startup-timeout = "20s"
 server = "hub.example:15300"
+
+[session.wire]
 obfs = true  # Must match the server.
+
+[session.packet]
+# Prefer a reliable stream. For packet fallback, use an unused inner address
+# authorized by the server. No system TUN interface is created on the client.
+tun-addr = "10.77.0.3/24"
+timeout = "10s"
+# dns = "10.77.0.1"  # For domain targets over the packet path.
+
+[[forward]]
+name = "web"
+session = "main"
+mode = "auto"
 listen = "127.0.0.1:18080"
 target = "10.77.0.1:8080"  # TCP service on the server's TUN address.
 
-# Prefer a reliable stream. For packet fallback, use an unused inner address
-# authorized by the server. No system TUN interface is created on the client.
-mode = "auto"
-tun-addr = "10.77.0.3/24"
-packet-timeout = "10s"
-# packet-dns = "10.77.0.1"  # For domain targets over the packet path.
-
 max-conns = 128
-startup-timeout = "20s"
 idle-timeout = "5m"  # 0s disables the idle timeout.

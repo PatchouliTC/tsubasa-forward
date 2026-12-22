@@ -12,15 +12,10 @@ import (
 	"github.com/AFK-in-RL/tsubasa/relay"
 )
 
-func (l *eventLog) warnDeprecated(o options) {
-	for _, key := range o.deprecated {
-		l.warn("config_deprecated", "key", key, "detail", "ignored by Tsubasa 310; remove this setting")
-	}
-}
-
 // Client.Start retries VersionError internally. Surface the diagnostic even
 // without verbose logs, but never let a log message control dialing or retries.
 type handshakeLog struct {
+	session  string
 	events   *eventLog
 	mismatch atomic.Bool
 }
@@ -28,9 +23,10 @@ type handshakeLog struct {
 func (h *handshakeLog) Write(p []byte) (int, error) {
 	line := strings.TrimSpace(string(p))
 	if strings.HasPrefix(line, "handshake: crypto: no protocol version in common:") && h.mismatch.CompareAndSwap(false, true) {
-		h.events.failure("wire_version_mismatch", "wire_version", crypto.Version, "detail", line)
+		h.events.failure("wire_version_mismatch", "session", h.session, "wire_version", crypto.Version, "detail", line)
 	}
-	return h.events.Write(p)
+	h.events.info("relay", "session", h.session, "detail", line)
+	return len(p), nil
 }
 
 type linkSource interface {

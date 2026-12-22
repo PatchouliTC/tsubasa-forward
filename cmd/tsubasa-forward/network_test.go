@@ -73,7 +73,7 @@ func TestSamePortReloadAndIsolation(t *testing.T) {
 	}
 	defer backend.Close()
 	transport := localTransport{opened: make(chan *testFlow, 8)}
-	m := newManager(t.Context(), routes{stream: transport}, &eventLog{})
+	m := testManager(t.Context(), routes{stream: transport}, &eventLog{})
 	defer m.shutdown()
 	// Let the kernel select a TCP port and keep it bound while adding UDP.
 	o := options{max: 4, maxFlows: 2, logOptions: logOptions{level: "error", format: "text"}, maps: []mapping{
@@ -169,6 +169,28 @@ func TestSamePortReloadAndIsolation(t *testing.T) {
 	}
 	fresh.reply <- "fresh"
 	read(a, "fresh")
+
+	// Changing only the session must retire the old reader too.
+	other := localTransport{opened: make(chan *testFlow, 2)}
+	g := testGroup("other", routes{stream: other})
+	o.maps[1].group, o.maps[1].groupLimit = g, 1
+	if err := m.apply(o); err != nil {
+		t.Fatal(err)
+	}
+	waitForValue(t, fresh.closed)
+	write(a, "moved")
+	moved := waitForValue(t, other.opened)
+	if waitForValue(t, moved.sent) != "moved" {
+		t.Fatal("datagram went to the wrong session")
+	}
+	moved.reply <- "other"
+	read(a, "other")
+	m.mu.Lock()
+	oldCount, newCount := m.registry.groups["test"].activeUDP, g.activeUDP
+	m.mu.Unlock()
+	if oldCount != 0 || newCount != 1 || m.udp.active.Load() != 1 {
+		t.Fatalf("flow ownership: old=%d new=%d total=%d", oldCount, newCount, m.udp.active.Load())
+	}
 	if err := tcp.CloseWrite(); err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +204,7 @@ func TestSamePortReloadAndIsolation(t *testing.T) {
 func TestCanceledManagerClosesUDP(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	m := newManager(ctx, routes{}, &eventLog{})
+	m := testManager(ctx, routes{}, &eventLog{})
 	o := options{max: 1, maxFlows: 1, logOptions: logOptions{level: "error", format: "text"}, maps: []mapping{{name: "udp", network: "udp", listen: "127.0.0.1:0", mode: "datagram", limit: 1, idle: time.Second}}}
 	if e := m.apply(o); e != nil {
 		t.Fatal(e)

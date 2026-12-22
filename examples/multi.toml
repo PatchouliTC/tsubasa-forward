@@ -1,13 +1,19 @@
-# Forward v0.3.0 / Tsubasa 310.29 / wire 2. Not for 300/301 servers.
+# Forward v0.4.0-rc.1 / Tsubasa 310.29 / wire 2. Not for 300/301 servers.
 # Three TCP listeners sharing one session. Set TSUBASA_PASSWORD first.
 # All inherit mode = "auto". Each target is a service on the hub itself.
 # See ../DEPLOYMENT.md. Server peers.toml: ips = ["10.77.0.3"].
-[session]
+[global]
+max-conns = 128
+max-flows = 128
+
+[[session]]
+name = "main"
+password-env = "TSUBASA_PASSWORD"
 server = "hub.example:15300"
 startup-timeout = "20s"
 keepalive = "15s"
 
-[wire]
+[defaults.wire]
 transport = "udp"  # Multiple paths require UDP.
 paths = 1
 mtu = 1452
@@ -17,57 +23,60 @@ window = "auto"
 policy = "auto"
 obfs = true  # Must match the server.
 
-[stream]
+[defaults.stream]
 max-rate = "none"  # Shared outbound stream rate, not a packet limit.
 tail-repair = true
-stream-window = "8MiB"
+window = "8MiB"
 conn-window = "32MiB"
-stream-send-buffer = "8MiB"
+send-buffer = "8MiB"
 
-[packet]
+[session.packet]
 tun-addr = "10.77.0.3/24"  # Replace with a unique, authorized address.
-tun-mtu = 1380
-packet-timeout = "10s"
-# packet-dns = "10.77.0.1"  # IPv4 DNS server for domain targets over packets.
+mtu = 1380
+timeout = "10s"
+# dns = "10.77.0.1"  # IPv4 DNS server for domain targets over packets.
 reorder = true
 reorder-depth = 256
 reorder-hold = "40ms"
 cc = false
 
-[fec]
-fec = false  # Packet FEC is independent of stream repairs.
-fec-gen = 16
-fec-min = 0
-fec-max = 0
-fec-target = 0.001
+[defaults.fec]
+enabled = false  # Packet FEC is independent of stream repairs.
+gen = 16
+min = 0
+max = 0
+target = 0.001
 harq = true
 
-[defaults]
+[defaults.tcp]
 mode = "auto"
-max-conns = 128  # Across all TCP listeners.
 idle-timeout = "5m"
 
 [logging]
-log-level = "info"       # debug, info, warn or error
-log-format = "text"      # text or json
-log-file = ""            # Empty means stderr.
-log-connections = false
+level = "info"       # debug, info, warn or error
+format = "text"      # text or json
+file = ""            # Empty means stderr.
+connections = false
 stats-interval = "30s"   # 0s to disable; otherwise at least 1s.
-v = false
-report = "0s"
 
-[forward-web]
+[[forward]]
+name = "web"
+session = "main"
 listen = "127.0.0.1:18080"
 target = "10.77.0.1:8080"
 max-conns = 64
 
-[forward-storage]
+[[forward]]
+name = "storage"
+session = "main"
 listen = "127.0.0.1:19000"
 target = "10.77.0.1:9000"
 idle-timeout = "30m"
 max-conns = 16
 
-[forward-api]
+[[forward]]
+name = "api"
+session = "main"
 listen = "127.0.0.1:18443"
 target = "10.77.0.1:8443"
 max-conns = 32

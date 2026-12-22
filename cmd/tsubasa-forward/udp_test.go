@@ -12,18 +12,24 @@ import (
 	"time"
 )
 
-const mixed = `[session]
-server="hub.example:15300"
-[udp]
+const mixed = `[global]
 max-flows=3
-[forward-a]
+[[session]]
+name="hub"
+server="hub.example:15300"
+password="test-only"
+[[forward]]
+name="a"
+session="hub"
 listen="127.0.0.1:12345"
 target="10.77.0.1:53"
-[forward-b]
+[[forward]]
+name="b"
+session="hub"
 network="udp"
 listen="127.0.0.1:12345"
 target="10.77.0.1:53"
-udp-mode="datagram"
+mode="datagram"
 `
 
 func TestUDPConfig(t *testing.T) {
@@ -37,12 +43,12 @@ func TestUDPConfig(t *testing.T) {
 	if supports(o, true, false) == nil || supports(o, true, true) != nil {
 		t.Fatal("capabilities")
 	}
-	for _, x := range []string{mixed + "mode=auto", mixed + "max-flows=0", mixed + "udp-idle-timeout=0s", strings.Replace(mixed, "network=\"udp\"", "network=\"sctp\"", 1), strings.ReplaceAll(mixed, "10.77.0.1", "239.1.1.1"), strings.ReplaceAll(mixed, "10.77.0.1", "255.255.255.255"), strings.Replace(mixed, "[forward-a]", "[forward-a]\nnetwork=udp", 1)} {
+	for _, x := range []string{mixed + `mode="auto"`, mixed + "max-flows=0", mixed + `idle-timeout="0s"`, strings.Replace(mixed, "network=\"udp\"", "network=\"sctp\"", 1), strings.ReplaceAll(mixed, "10.77.0.1", "239.1.1.1"), strings.ReplaceAll(mixed, "10.77.0.1", "255.255.255.255"), strings.Replace(mixed, `name="a"`, "name=\"a\"\nnetwork=\"udp\"", 1)} {
 		if _, e := parseArgs("-config", cfgPath(t, x)); e == nil {
 			t.Fatal(x)
 		}
 	}
-	if _, err := parseArgs("-config", "../../examples/udp.toml"); err != nil {
+	if _, err := parseArgs("-config", "../../examples/udp.toml", "-check"); err != nil {
 		t.Fatal(err)
 	}
 }

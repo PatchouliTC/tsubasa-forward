@@ -2,10 +2,13 @@
 
 [简体中文](README.zh-CN.md)
 
+> **v0.4.0-rc.1 — Release candidate.** The client configuration has changed. Back up your v0.3.0 binary and configuration together. Start with [the new examples](examples/groups.toml) and run `-check` before switching.
+
 | Server | Forward download | Wire protocol |
 | --- | --- | --- |
+| Tsubasa 310.29 | [v0.4.0-rc.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.0-rc.1) · Pre-release | 2 |
 | Tsubasa 310.29 | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) | 2 |
-| Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · [maintenance branch](https://github.com/PatchouliTC/tsubasa-forward/tree/release/0.2) | 1 |
+| Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · Legacy (no longer maintained) | 1 |
 
 Check both binaries with `-version` before upgrading. Packet fallback cannot bridge different wire versions.
 
@@ -13,7 +16,7 @@ An independent client built on [Tsubasa](https://github.com/AFK-in-RL/tsubasa).
 This is not an official Tsubasa release. Building from source requires Go 1.27.3 or later.
 
 Forward local TCP connections and UDP datagrams to fixed destinations through
-one tsubasa client. Listeners bind only to loopback. The client needs neither a
+one or more independent Tsubasa clients. Listeners bind only to loopback. The client needs neither a
 system TUN adapter nor a SOCKS proxy. Other processes on the same host can use
 these listeners.
 
@@ -27,16 +30,15 @@ See the [server and client deployment guide](DEPLOYMENT.md) for a matching
 `tsubasa-tun` server, peer and client. The default examples enable automatic packet
 fallback. The client address must be authorized by the peer's `ips` entry.
 
-## Run a TCP forward from the command line
+## Run a TCP forward
 
-From an extracted release, skip the build command. Set `TSUBASA_PASSWORD` to your peer password before starting:
+Copy [tcp.toml](examples/tcp.toml) to `./config.toml`, edit the endpoints, and set the environment variable named by `password-env`.
 
 ```sh
 go build -o tsubasa-forward ./cmd/tsubasa-forward
-./tsubasa-forward -server hub.example:15300 -listen 127.0.0.1:18080 \
-  -target 10.77.0.1:8080 -mode auto -tun-addr 10.77.0.3/24 -obfs
+./tsubasa-forward -check
+./tsubasa-forward
 ```
-
 Replace `hub.example:15300` with a `tsubasa-tun` server running with `-streams -obfs`
 and `10.77.0.1:8080` with a service reachable from that server. Connect your
 application to `127.0.0.1:18080`. In stream mode the server opens a new connection to the
@@ -55,10 +57,7 @@ Copy the example to a private file, replace the example addresses, then run:
 ```
 
 `-check` validates the configuration without binding ports, resolving names or
-authenticating. It warns if no password is set. A nonempty `TSUBASA_PASSWORD`
-overrides `password` in the file. On Unix, a file with a `password` key must
-not grant access to the group or others (`chmod 600 client.toml`).
-
+authenticating. It warns if an explicitly named password variable is unset. Each session must specify exactly one of `password-env` and `password`. For a literal password, restrict the file on Unix (`chmod 600 client.toml`). No environment variable is applied implicitly.
 For local checks **before starting**, run `./tsubasa-forward -config client.toml -check-runtime`
 instead of `-check`. It requires a nonempty password, resolves only the tunnel
 server within the startup timeout and briefly binds all configured TCP and UDP
@@ -66,16 +65,11 @@ listeners together. An existing instance on those ports will cause a conflict.
 It releases the ports on exit and does not authenticate, resolve application
 targets, or test peer permissions, tunnel DNS, reachability or FakeTCP privileges.
 
-Use the project's TOML subset: scalar keys and single-level tables. Either set
-`listen`, `target` and optionally `network` at the top level, or use one
-`[forward-NAME]` table per listener. Do not mix the two forms. `network` defaults
-to `tcp`. Each table needs its own `listen` and `target`. Use `[addr]:port`
-for IPv6. Run `-h` for flag names and defaults.
-
+Use `[[session]]` and `[[forward]]` arrays with unique `name` values. Each mapping explicitly references its session via `session`, even with one group. See [the two-group plan](examples/groups.toml). Names use `[a-z][a-z0-9_-]{0,31}`. `network` defaults to TCP. The default file is `./config.toml`. CLI options: `-config`, `-check`, `-check-runtime`, `-version`, `-h`; no business overrides.
 | Network | Mode field | Preferred path | Packet path |
 | --- | --- | --- | --- |
 | TCP | `mode` | `stream`: one reliable stream per connection | `packet`: TCP over tunnel IP packets |
-| UDP | `udp-mode` | `datagram`: one datagram flow per local peer | `packet`: UDP over tunnel IP packets |
+| UDP | `mode` | `datagram`: one datagram flow per local peer | `packet`: UDP over tunnel IP packets |
 
 Both modes default to `auto`: try the preferred path first and use packets
 only if that capability is unavailable. Dial failures, timeouts and resets do
@@ -85,7 +79,7 @@ the underlying wire independently of these modes.
 
 - Packet mode and packet fallback require a unique, authorized `tun-addr`.
   The client starts a userspace IP stack on first use. For domain targets,
-  configure a tunnel-reachable IPv4 `packet-dns` for A queries. For IPv6
+  configure a tunnel-reachable IPv4 `session.packet.dns` for A queries. For IPv6
   targets add an IPv6 prefix after the IPv4 prefix, separated by a comma.
   Access beyond the server requires appropriate forwarding and routing.
 - When accessing another tunnel client, the server must allow client-to-client
@@ -94,21 +88,27 @@ the underlying wire independently of these modes.
 - UDP preserves message boundaries, not delivery or order. Oversized datagrams
   and packets exceeding queue limits may be dropped. Only fixed unicast
   destinations are supported.
-- `[defaults]` sets TCP defaults and the global `max-conns`. `[udp]` sets UDP
-  defaults and the global `max-flows`. Per-mapping limits apply in addition to
-  the global limits. Explicit mode and idle-timeout flags override all mappings
-  of the corresponding network.
+- `[global]` caps all `max-conns` and `max-flows`. Session and mapping limits never enlarge a parent budget. `[defaults.wire]`, `[defaults.stream]`, `[defaults.packet]`, `[defaults.fec]`, `[defaults.tcp]` and `[defaults.udp]` supply defaults. Corresponding `[session.*]` tables override individual fields. Use `tun-addr` and `dns` only under `[session.packet]`. A mapping can override `mode` and `idle-timeout` for its protocol.
+## Migrating from v0.3.0
+
+Replace `[session]` with `[[session]]` and add `name`. Replace each `[forward-NAME]` or top-level listener with `[[forward]]`, `name` and `session`. Move shared settings under `[defaults.*]`, then override individual fields under `[session.*]`. Replace `udp-mode` and `udp-idle-timeout` with `mode` and `idle-timeout` on UDP mappings. Move forwarding and logging flags into TOML. Select credentials explicitly. The server and peer file formats do not change.
+
+## Named sessions
+
+See [groups.toml](examples/groups.toml). Every group owns its credentials, relay client, optional Packet stack and path sampler. A group is not an individual wire handshake. New sessions are initialized with serialized password derivation and at most two concurrent attempts. `startup-timeout` covers DNS and the initial handshake, not time in the queue or key derivation; cancellation may need to wait for an in-progress handshake to return.
+
+At least one group must be required (the default). Required groups must start before forwarding. A group with `required = false` retries initial connection failures in the background. Its ports stay reserved; until it starts, TCP accepts are closed and UDP datagrams are dropped. No traffic is reassigned to another group. Missing credentials and invalid local settings are configuration errors even for optional groups. The relay handles reconnection after startup.
+
+Global, group and listener limits all apply. `max-rate` is per session, not a process-wide rate. When interval logging is enabled, `stats` reports process totals, `session_stats` reports admissions per group and `link_stats` reports paths scoped to that group. `started` means the client completed initialization, not that a target is reachable.
 
 ## Reload and logs
 
-On Linux, send `SIGHUP` to a process started with `-config` to reload mappings,
-limits and application logging. The process reuses the original command-line
-arguments. If validation, binding a new port or opening the log fails, the
+On Linux, send `SIGHUP` to reread the same file for mappings, limits and logging. If validation, binding a new port or opening the log fails, the
 previous runtime configuration stays active. Session, transport, packet stack,
 FEC, stream tuning and `report` changes require a restart.
 
-Existing TCP connections keep their original targets, even when a listener is
-removed. Changing a UDP target, mode or mapping name retires affected flows;
+A mapping can move between existing started groups. Changed membership, identity or required status needs a restart. Existing TCP connections keep their original sessions and targets, even when a listener is
+removed. Changing a UDP session, target, mode or mapping name retires affected flows;
 in-flight replies can be lost. Lowering a limit does not evict existing flows.
 
 After the initial handshake, the `session_established` info event reports `wire_version`, local
@@ -121,9 +121,7 @@ release number is not advertised.
 
 Upgrade both endpoints together. The client logs `wire_version` on startup and
 surfaces `wire_version_mismatch` when the upstream handshake reports incompatible
-versions. It does not downgrade. Remove `failover` (now automatic) and
-`cc-compete` (removed). Legacy positive `failover` and `cc-compete=false` are
-accepted with a warning; `cc-compete=true` is an error even with `cc=true`.
+versions. It does not downgrade. Remove `failover` and `cc-compete`: neither key is accepted.
 
 The client announces only its configured host addresses (/32 and /128), not
 its entire subnet. For a server peer with `ips = "none"`, use the
@@ -139,8 +137,8 @@ and loss appear as `null` in JSON. The existing `stats` event is unchanged.
 
 ## Logging and statistics
 
-Logs default to stderr. `log-format = "json"` writes one event per line. A
-`log-file` must be a private regular file; `SIGHUP` reopens it after rotation.
+Logs default to stderr. `format = "json"` under `[logging]` writes one event per line. A
+`logging.file` must be a private regular file; `SIGHUP` reopens it after rotation.
 Verbose logs can include network addresses. `stats-interval` enables process
 counters. TCP byte totals are updated when connections end. UDP `sent` counts
 local submissions, not confirmed deliveries.
@@ -160,7 +158,7 @@ Process statistics include `goroutines`, cumulative `gc_cycles` and
 
 ## Releases
 
-Download the archive for your OS and CPU from [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases). The v0.3.0 archive contains the executable, five examples, the deployment guide, both READMEs and license notices. Download `SHA256SUMS` alongside the archive. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS` before extracting it.
+Download the archive for your OS and CPU from [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases). The v0.4.0-rc.1 archive contains the executable, six examples, the deployment guide, both READMEs and license notices. Download `SHA256SUMS` alongside the archive. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS` before extracting it.
 
 For maintainers: pushing a version tag such as `v0.1.0` runs CI and publishes Linux, Windows and macOS builds for amd64 and arm64. Tags such as `v0.1.0-rc.1` publish a prerelease. Branch pushes and pull requests only run checks. To build archives locally without publishing, run `bash scripts/package.sh v0.1.0` on Linux with an empty `dist/` directory. The tag sets the client version, not the Tsubasa library version.
 

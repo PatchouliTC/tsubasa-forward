@@ -2,14 +2,17 @@
 
 [English](README.md)
 
+> **v0.4.0-rc.1 候选版：** 客户端配置格式已变更。请一起备份 v0.3.0 程序和配置，参考[新版示例](examples/groups.toml)迁移，执行 `-check` 后再切换。
+
 | 服务端版本 | Forward 下载 | 握手协议 |
 | --- | --- | --- |
+| Tsubasa 310.29 | [v0.4.0-rc.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.0-rc.1) · 预发布 | Wire v2 |
 | Tsubasa 310.29 | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) | Wire v2 |
-| Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · [维护分支](https://github.com/PatchouliTC/tsubasa-forward/tree/release/0.2) | Wire v1 |
+| Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · 旧版本（不再维护） | Wire v1 |
 
 升级前请在两端执行 `-version` 核对协议版本，Packet 自动回退不能跨协议代际。
 
-基于 [Tsubasa](https://github.com/AFK-in-RL/tsubasa) 的独立非官方端口转发客户端。多个本地 TCP、UDP 单播端口共用一个客户端会话。只监听回环地址，不需要客户端系统 TUN 或 SOCKS 代理。同一主机上的其他进程也能访问这些端口。
+基于 [Tsubasa](https://github.com/AFK-in-RL/tsubasa) 的独立非官方端口转发客户端。多个本地 TCP、UDP 单播端口可以按名称绑定到不同的会话。只监听回环地址，不需要客户端系统 TUN 或 SOCKS 代理。同一主机上的其他进程也能访问这些端口。
 
 > [!WARNING]
 > **客户端内存：** 轻负载下，建议为每个 Forward 实例至少预留 **200 MiB**，系统和其他服务的占用另计。Linux/amd64 实测中，使用默认配置、无 Swap 且内存限额为 128 MiB 时，即使只有一条 10 Mbps 上传连接，客户端也可能在启动成功后被系统终止（OOM）。并发连接较多或目标读取缓慢时需要更多内存。此建议不是程序强制执行的启动门槛。
@@ -36,7 +39,7 @@ go build -o tsubasa-forward ./cmd/tsubasa-forward
 ./tsubasa-forward -config client.toml
 ```
 
-`-check` 只检查配置，不启动监听、不解析域名、不验证远端身份。启动前请在环境中提供 `TSUBASA_PASSWORD`，或在配置文件中设置 `password`；非空环境变量优先。Unix 上含 `password` 键的文件需限制权限，例如 `chmod 600 client.toml`。
+`-check` 只检查配置，不启动监听、不解析域名、不验证远端身份。每组须显式选择 `password-env` 或 `password`，不能同时配置。环境变量不再隐式覆盖密码。Unix 上含 `password` 键的文件需限制权限，例如 `chmod 600 client.toml`。
 
 启动前可单独执行 `./tsubasa-forward -config client.toml -check-runtime`。该选项与 `-check` 互斥：要求已填写密码，在启动超时内解析服务端地址，同时短暂绑定全部 TCP/UDP 端口，成功或失败后释放。已运行实例占用同一端口时会报告冲突。不会解析业务目标、连接服务端或验证密码、Peer 地址授权、隧道内 DNS、业务可达性或 FakeTCP 权限。热重载前仍应使用 `-check`。
 
@@ -55,28 +58,41 @@ TCP 的 `connection_error` 保留原始 `error`，并新增 `reason`。累计 `f
 | 业务 | 优先路径 | 备用路径 |
 | --- | --- | --- |
 | TCP | `mode = "stream"`：每条连接一个可靠流 | `mode = "packet"`：隧道内 TCP/IP |
-| UDP | `udp-mode = "datagram"`：每个本地来源一个数据报流 | `udp-mode = "packet"`：隧道内 UDP/IP |
+| UDP | `mode = "datagram"`：每个本地来源一个数据报流 | `mode = "packet"`：隧道内 UDP/IP |
 
 默认 `auto` 只在远端不具备对应能力时回退，不会因目标拒绝、超时或连接重置而重放数据或改走直连。严格 `stream` 或 `datagram` 映射要求服务端支持相应能力并开启 `-streams`。`transport` 选择底层承载，与业务模式独立。
 
-- 使用 Packet 或自动回退时，分配服务端授权且唯一的 `tun-addr`。用户态协议栈按需启动。域名目标需配置隧道内可达的 IPv4 `packet-dns` 用于 A 查询；IPv6 目标需要额外的内部 IPv6 地址。访问外网还需出口转发和路由支持。
+- 使用 Packet 或自动回退时，分配服务端授权且唯一的 `tun-addr`。用户态协议栈按需启动。域名目标需配置隧道内可达的 IPv4 `session.packet.dns` 用于 A 查询；IPv6 目标需要额外的内部 IPv6 地址。访问外网还需出口转发和路由支持。
 - 目标为另一隧道客户端时，服务端需允许客户端互访。Stream 和 Datagram 使用服务端的源地址；如对端需要识别隧道内源 IP，选择 Packet。
 - UDP 保持消息边界，不保证到达或有序。超过队列或报文预算的数据报可能丢弃。不支持广播和组播。
 - 本地端口连通不等于远端目标连接成功。应用层 TLS 仍应验证真实业务域名。
 
+## 从 v0.3.0 迁移
+
+将 `[session]` 改为 `[[session]]` 并填写 `name`。每个 `[forward-NAME]` 或顶层端口改为 `[[forward]]`，显式填写 `name` 和 `session`。公共参数放入 `[defaults.*]`，按组在 `[session.*]` 中覆盖。UDP 映射原有的 `udp-mode`、`udp-idle-timeout` 改为 `mode`、`idle-timeout`。业务和日志参数移入 TOML，凭据来源须显式指定。服务端和 Peer 文件格式不变。
+
+## 会话与故障隔离
+
+参见[双组示例](examples/groups.toml)。每组有独立身份、relay 客户端、按需 Packet 栈和链路统计。启动时密码派生串行，最多同时处理两组启动尝试。`startup-timeout` 计入 DNS 与首次握手，不含排队和密码派生；取消时需等待进行中的握手退出。
+
+至少一个组必须为必需组（默认 `required = true`）。所有必需组就绪后才开始转发。可选组首次启动失败时后台退避重试，不阻塞其他组；尚未启动时仍保留本地端口，TCP 接入即关闭，UDP 计数丢弃，不更换出口。可选组也必须提供合法配置和凭据。启动成功后由上游管理重连，不保证旧 TCP 跨服务端重启续传。
+
+`max-conns`、`max-flows` 同时受进程、组、映射三层限制；`max-rate` 按组计算。开启周期日志后，`stats` 为进程总计，`session_stats` 为每组准入状态，`link_stats` 按会话报告路径。`started` 只表示初始连接已建立过，不保证业务目标可达。
+
 ## 配置与重载
 
-使用上游 TOML 子集。单端口可用顶层 `listen`、`target` 和可选 `network`；多端口使用 `[forward-NAME]`，不能混用两种形式。默认 `network = "tcp"`。TCP 和 UDP 可以使用相同的端口号。`[defaults]` 和 `[udp]` 分别设置 TCP、UDP 全局限额，各映射可另设上限。显式命令行模式和超时参数优先。运行 `-h` 查看可用参数。
+使用标准 TOML `[[session]]` 与 `[[forward]]`，都要填 `name`，每条映射必须写 `session` 引用。名称各自唯一，格式 `[a-z][a-z0-9_-]{0,31}`。默认读取当前目录的 `config.toml`，CLI 只保留 `-config`、`-check`、`-check-runtime`、`-version` 和帮助。见[多组示例](examples/groups.toml)。
 
-Linux 下可向以 `-config` 启动的进程发送 `SIGHUP`。解析校验、绑定新端口或打开日志失败时保留原运行配置。已有 TCP 连接保留旧目标；UDP 改名、改目标或改模式会清理对应流，可能丢失在途响应。降低限额不会踢掉已有连接。修改凭据、会话、底层传输、Packet 栈、FEC、Stream 参数或 `report` 需要重启。
+`[global]` 设进程上限，组和映射限额不能扩大父级预算。`[defaults.wire]` 等模板由 `[session.wire]` 等同名子表逐字段覆盖，未填写的字段继承，显式 false/0 不丢失。`tun-addr`、`dns` 只能放在 `[session.packet]`。映射按协议继承 tcp/udp 子表，再覆盖 `mode` 和 `idle-timeout`。TCP/UDP 可以使用同一本地端口。
+Linux 下可向运行中的进程发送 `SIGHUP`。解析校验、绑定新端口或打开日志失败时保留原运行配置。映射可切换到已启动的其他组；已有 TCP 连接保留旧组及目标，UDP 换组、改名、改目标或改模式会清理对应流，可能丢失在途响应。降低限额不会踢掉已有连接。增删会话组或修改 required、凭据、底层传输、Packet 栈、FEC、Stream 参数或 `report` 需要重启。
 
 初次握手成功后，`session_established` 信息日志会列出本地客户端和 Tsubasa 库版本、配置的服务器和传输方式，以及实际协商的 `streams` 和 `datagrams` 能力。`packet_configured` 仅表示已配置隧道内地址，不代表已发生回退。远端不通告其发布版本。
 
-日志默认写入标准错误。`log-format = "json"` 逐行输出 JSON，`log-file` 应为私有普通文件；轮转后可发送 `SIGHUP` 重新打开。详细日志可能包含网络地址。`stats-interval` 控制累计统计；TCP 字节在连接结束后结算，UDP `sent` 只表示提交给底层，不代表远端已收到。
+日志默认写入标准错误。`[logging]` 的 `format = "json"` 逐行输出 JSON，`logging.file` 应为私有普通文件；轮转后可发送 `SIGHUP` 重新打开。详细日志可能包含网络地址。`stats-interval` 控制累计统计；TCP 字节在连接结束后结算，UDP `sent` 只表示提交给底层，不代表远端已收到。
 
 ## 迁移至 Wire v2
 
-两端须同步升级。启动日志增加 `wire_version`，上游明确报告协议不兼容时会输出 `wire_version_mismatch`，不会自动降级。请删除旧配置的 `failover` 和 `cc-compete`。前者改为上游自动判断；正数时长和 `cc-compete=false` 仍可读取并给出弃用警告，显式 `cc-compete=true` 会报错。
+两端须同步升级。启动日志增加 `wire_version`，上游明确报告协议不兼容时会输出 `wire_version_mismatch`，不会自动降级。请删除旧配置的 `failover` 和 `cc-compete`。两者在新配置中均会报错。
 
 客户端只向 Hub 通告本机配置的 `/32`、`/128` 地址，不通告整个网段。如果服务端 Peer 设置 `ips = "none"`，请使用[纯流配置](examples/stream-only.toml)，不配置内部地址，也不支持 Packet 回退。
 
@@ -84,7 +100,7 @@ Linux 下可向以 `-config` 启动的进程发送 `SIGHUP`。解析校验、绑
 
 ## 发布与下载
 
-在 [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases) 选择对应系统和架构的压缩包，同时下载 `SHA256SUMS`。Linux 下可在同一目录运行 `sha256sum --ignore-missing -c SHA256SUMS` 校验后再解压。v0.3.0 包内含可执行程序、五份配置示例、部署指南、双语文档和许可声明。
+在 [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases) 选择对应系统和架构的压缩包，同时下载 `SHA256SUMS`。Linux 下可在同一目录运行 `sha256sum --ignore-missing -c SHA256SUMS` 校验后再解压。v0.4.0-rc.1 包内含可执行程序、六份配置示例、部署指南、双语文档和许可声明。
 
 维护者推送 `v0.1.0` 形式的标签后，CI 通过才会发布 Linux、Windows 和 macOS 的 amd64、arm64 构建。`v0.1.0-rc.1` 形式的标签会标记为预发布。普通分支推送及 PR 只执行检查。要在 Linux 本地试打包，请确保 `dist/` 为空，执行 `bash scripts/package.sh v0.1.0`，不会发布到 GitHub。标签只指定客户端版本，不改变 Tsubasa 库版本。
 

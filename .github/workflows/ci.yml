@@ -67,6 +67,13 @@ jobs:
           sha256sum -c SHA256SUMS
           flags=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          # Use the tagged changelog from the verified package, not the default branch.
+          name="tsubasa-forward-$GITHUB_REF_NAME-linux-amd64"
+          notes="$RUNNER_TEMP/forward-release.md"
+          tar -xOzf "$name.tar.gz" "$name/CHANGELOG.md" |
+            awk -v tag="$GITHUB_REF_NAME" '/^## / { show = ($2 == tag); next } show' |
+            sed "s|](README.md|](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/README.md|g; s|](examples/|](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/examples/|g" > "$notes"
+          if grep -q '[^[:space:]]' "$notes"; then flags+=(--notes-file "$notes"); fi
           gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" \
             --verify-tag --title "tsubasa-forward $GITHUB_REF_NAME" \
             --generate-notes "${flags[@]}"

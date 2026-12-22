@@ -119,10 +119,11 @@ func (m *manager) commitUDP(plan udpPlan, maxFlows int) {
 	u.max = int64(maxFlows)
 	for key, p := range u.listeners {
 		b, keep := plan[key]
-		if !keep || p.rule.target != b.rule.target || p.rule.mode != b.rule.mode || p.rule.name != b.rule.name {
+		if !keep || p.rule.group != b.rule.group || p.rule.target != b.rule.target || p.rule.mode != b.rule.mode || p.rule.name != b.rule.name {
 			p.replies.Lock()
 			for src, f := range p.flows {
 				delete(p.flows, src)
+				p.rule.group.activeUDP--
 				u.active.Add(-1)
 				if plan != nil {
 					u.retired.Add(1)
@@ -183,7 +184,10 @@ func (m *manager) readUDP(p *udpPort, key string) {
 		}
 		f := p.flows[src]
 		if f == nil {
-			if len(p.flows) >= p.rule.limit || u.active.Load() >= u.max {
+			g := p.rule.group
+			client := g.live.Load()
+			if client == nil || g.activeUDP >= p.rule.groupLimit || len(p.flows) >= p.rule.limit || u.active.Load() >= u.max {
+				g.rejectedUDP++
 				u.dropped.Add(1)
 				m.mu.Unlock()
 				continue
@@ -191,9 +195,10 @@ func (m *manager) readUDP(p *udpPort, key string) {
 			ctx, cancel := context.WithCancel(m.ctx)
 			f = &udpFlow{make(chan []byte, 16), ctx, cancel, make(chan time.Duration, 1)}
 			p.flows[src] = f
+			g.activeUDP++
 			u.active.Add(1)
 			m.wg.Add(1)
-			go m.runUDP(p, src, f, p.rule)
+			go m.runUDP(p, src, f, p.rule, client.routes)
 		}
 		select {
 		case f.q <- append([]byte(nil), buf[:n]...):
@@ -203,26 +208,27 @@ func (m *manager) readUDP(p *udpPort, key string) {
 		m.mu.Unlock()
 	}
 }
-func (m *manager) runUDP(p *udpPort, src netip.AddrPort, f *udpFlow, rule mapping) {
+func (m *manager) runUDP(p *udpPort, src netip.AddrPort, f *udpFlow, rule mapping, r routes) {
 	defer m.wg.Done()
 	u := &m.udp
 	defer func() {
 		m.mu.Lock()
 		if p.flows[src] == f {
 			delete(p.flows, src)
+			rule.group.activeUDP--
 			u.active.Add(-1)
 		}
 		u.dropped.Add(int64(len(f.q)))
 		m.mu.Unlock()
 	}()
 	defer f.cancel()
-	d, path, e := m.routes.openUDP(f.ctx, rule)
+	d, path, e := r.openUDP(f.ctx, rule)
 	if e != nil {
 		if f.ctx.Err() != nil {
 			return
 		}
 		u.failed.Add(1)
-		m.log.warn("udp_open_error", "mapping", rule.name, "error", e.Error())
+		m.log.warn("udp_open_error", "session", rule.group.name, "mapping", rule.name, "error", e.Error())
 		return
 	}
 	if path == "packet" {
@@ -233,7 +239,7 @@ func (m *manager) runUDP(p *udpPort, src netip.AddrPort, f *udpFlow, rule mappin
 	} else {
 		u.datagram.Add(1)
 	}
-	m.log.info("accepted", "network", "udp", "mapping", rule.name, "path", path)
+	m.log.info("accepted", "session", rule.group.name, "network", "udp", "mapping", rule.name, "path", path)
 	ctx, cancel := context.WithCancel(f.ctx)
 	done := make(chan struct{})
 	defer func() { cancel(); d.Close(); <-done }()

@@ -1,24 +1,34 @@
-# Forward v0.3.0 / Tsubasa 310.29 / wire 2. Not for 300/301 servers.
+# Forward v0.4.0-rc.1 / Tsubasa 310.29 / wire 2. Not for 300/301 servers.
 # The server in ../DEPLOYMENT.md must enable streams and obfs, and provide
 # a peer with ips = "none" and a unique password. Set TSUBASA_PASSWORD.
 # No tun-addr, no Packet fallback. Replace the server and example targets.
-[session]
+[global]
+max-conns = 128
+max-flows = 128
+
+[[session]]
+name = "main"
+password-env = "TSUBASA_PASSWORD"
 server = "hub.example:15300"
 
-[wire]
+[defaults.wire]
 obfs = true
 
-[defaults]
+[defaults.tcp]
 mode = "stream"
 
-[udp]
-udp-mode = "datagram"
+[defaults.udp]
+mode = "datagram"
 
-[forward-web]
+[[forward]]
+name = "web"
+session = "main"
 listen = "127.0.0.1:18080"
 target = "10.77.0.1:8080"
 
-[forward-telemetry]
+[[forward]]
+name = "telemetry"
+session = "main"
 network = "udp"
 listen = "127.0.0.1:15000"
 target = "10.77.0.1:5000"
