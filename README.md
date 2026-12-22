@@ -5,7 +5,7 @@
 | Server | Forward download | Wire protocol |
 | --- | --- | --- |
 | Tsubasa 310.29 | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) | 2 |
-| Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · [maintenance branch](https://github.com/PatchouliTC/tsubasa-forward/tree/release/0.2) | 1 |
+| Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · Legacy (no longer maintained) | 1 |
 
 Check both binaries with `-version` before upgrading. Packet fallback cannot bridge different wire versions.
 

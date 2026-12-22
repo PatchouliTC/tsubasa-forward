@@ -5,7 +5,7 @@
 | 服务端版本 | Forward 下载 | 握手协议 |
 | --- | --- | --- |
 | Tsubasa 310.29 | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) | Wire v2 |
-| Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · [维护分支](https://github.com/PatchouliTC/tsubasa-forward/tree/release/0.2) | Wire v1 |
+| Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · 旧版本（不再维护） | Wire v1 |
 
 升级前请在两端执行 `-version` 核对协议版本，Packet 自动回退不能跨协议代际。
 
