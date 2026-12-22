@@ -79,7 +79,7 @@ func TestUDPRoutes(t *testing.T) {
 		mode   string
 		e      error
 		packet bool
-	}{{"auto", relay.ErrNoStreams, true}, {"auto", relay.ErrOldStreams, true}, {"auto", errors.New("unreachable"), false}, {"packet", nil, true}, {"datagram", relay.ErrNoStreams, false}} {
+	}{{"auto", relay.ErrNoStreams, true}, {"auto", errors.Join(relay.ErrNoStreams, errors.New("wrapped")), true}, {"auto", errors.New("unreachable"), false}, {"packet", nil, true}, {"datagram", relay.ErrNoStreams, false}} {
 		f := &testUDP{e: c.e}
 		r := routes{stream: f, packet: f, timeout: time.Second}
 		r.openUDP(t.Context(), mapping{mode: c.mode})

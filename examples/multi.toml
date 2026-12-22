@@ -1,3 +1,4 @@
+# Forward v0.3.0 / Tsubasa 310.29 / wire 2. Not for 300/301 servers.
 # Three TCP listeners sharing one session. Set TSUBASA_PASSWORD first.
 # All inherit mode = "auto". Each target is a service on the hub itself.
 # See ../DEPLOYMENT.md. Server peers.toml: ips = ["10.77.0.3"].
@@ -5,7 +6,6 @@
 server = "hub.example:15300"
 startup-timeout = "20s"
 keepalive = "15s"
-failover = "5s"
 
 [wire]
 transport = "udp"  # Multiple paths require UDP.
@@ -33,7 +33,6 @@ reorder = true
 reorder-depth = 256
 reorder-hold = "40ms"
 cc = false
-cc-compete = false
 
 [fec]
 fec = false  # Packet FEC is independent of stream repairs.

@@ -20,6 +20,12 @@ func parseOptions(fs *flag.FlagSet, args []string) (options, error) {
 	o.args = append([]string(nil), args...)
 	o.logOptions.flags(fs)
 	o.wireOptions.flags(fs)
+	// Keep reading wire-v1 files for one migration cycle. These values never
+	// become session settings or cause a restart on reload.
+	var failover time.Duration
+	var compete bool
+	fs.DurationVar(&failover, "failover", 5*time.Second, "deprecated: 310 manages failover automatically")
+	fs.BoolVar(&compete, "cc-compete", false, "removed in 310; only false accepted for migration")
 	var path string
 	fs.Func("config", "explicit path to a grouped or flat TOML file (CLI flags override it)", func(v string) error {
 		if strings.TrimSpace(v) == "" {
@@ -68,6 +74,17 @@ func parseOptions(fs *flag.FlagSet, args []string) (options, error) {
 			return options{}, fmt.Errorf("config %s: %w", path, err)
 		}
 	}
+	if compete {
+		return options{}, errors.New("cc-compete=true is no longer supported by Tsubasa 310; remove cc-compete")
+	}
+	if failover <= 0 {
+		return options{}, errors.New("invalid legacy failover duration; remove failover for Tsubasa 310")
+	}
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "failover" || f.Name == "cc-compete" {
+			o.deprecated = append(o.deprecated, f.Name)
+		}
+	})
 	if pw := os.Getenv("TSUBASA_PASSWORD"); pw != "" {
 		o.password = pw
 	}

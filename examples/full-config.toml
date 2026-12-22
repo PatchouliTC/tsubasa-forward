@@ -1,9 +1,11 @@
-# tsubasa-forward — complete configuration reference
+# tsubasa-forward v0.3.0 — full reference for wire 2 (not 300/301 servers).
+# Migrating: remove failover and cc-compete. Failover is now automatic;
+# cc-compete=true is an error. For ips = "none" use stream-only.toml instead.
 #
-# Client baseline: Tsubasa 301.01 (github.com/AFK-in-RL/tsubasa v1.301.1).
-# Wire protocol: 1. This is the local library version, NOT the server release.
+# Client baseline: Tsubasa 310.29 (github.com/AFK-in-RL/tsubasa v1.310.29).
+# Wire protocol: 2. This is the local library version, NOT the server release.
 # tsubasa-forward has its own version. Run `tsubasa-forward -version` to see both.
-# Reference: https://github.com/AFK-in-RL/tsubasa/tree/v301.01
+# Reference: https://github.com/AFK-in-RL/tsubasa/tree/v310.29
 #
 # 1. Copy this example to client.toml. Do not edit the tracked copy with secrets.
 # 2. Replace the server, tunnel address and targets. Delete unused mappings.
@@ -12,7 +14,7 @@
 #
 # -check is offline: it does not bind ports, resolve hosts or check credentials.
 # See ../DEPLOYMENT.md for the matching server and peers.toml (ips = ["10.77.0.3"]).
-# All examples use the same client identity: run one at a time.
+# Run only one example at a time; listener ports or peer addresses overlap.
 # TCP prefers Stream and UDP prefers Datagram. Both can fall back to packets.
 # Targets are services on the server itself. No additional peer or gateway needed.
 # Durations use Go syntax (e.g. "500ms", "10s", "5m", "1h30m").
@@ -27,9 +29,6 @@ server = "hub.example:15300"
 startup-timeout = "20s"
 # Session keepalive interval. "0s" disables keepalives.
 keepalive = "15s"
-# Inbound silence threshold used by Tsubasa's path failure detection.
-# This is not a timeout for individual forwarded connections.
-failover = "5s"
 
 [wire]
 # Outer transport, independent of the application's network and forwarding mode.
@@ -70,7 +69,8 @@ stream-send-buffer = "8MiB"
 
 [packet]
 # Packet mode and automatic fallback require a unique, server-authorized inner
-# IPv4 CIDR. No system TUN is created. For dual stack replace the next value
+# IPv4 CIDR. Only host addresses (/32 and /128) are announced, not the subnet.
+# No system TUN is created. For dual stack replace the next value
 # with "10.77.0.3/24,fd77::3/64". Never reuse another active client's address.
 tun-addr = "10.77.0.3/24"
 # MTU in bytes for the on-demand userspace IP stack (1280..1380).
@@ -82,17 +82,15 @@ packet-timeout = "10s"
 # packet-dns = "10.77.0.1"
 # Resequence inbound tunnel packets before handing them to the IP stack.
 reorder = true
-# Maximum number of out-of-order packets to hold (1..65535).
+# Requested reorder depth (1..65535); the library rounds to a power of two.
 reorder-depth = 256
 # Wait for missing packets before skipping a gap. Allow time for FEC repairs.
 reorder-hold = "40ms"
-# Enable experimental packet congestion control, independent of stream pacing.
+# Use the shared path rate controller for packet pacing (experimental).
 cc = false
-# Compete with other traffic in packet congestion control. Requires cc = true.
-cc-compete = false
 
 [fec]
-# Enable packet forward error correction. Separate from stream stripe repairs.
+# Match the server for packet FEC. Independent of stream stripe repairs.
 fec = false
 # Number of source packets per coding generation.
 fec-gen = 16
@@ -134,7 +132,8 @@ log-format = "text"
 log-file = ""
 # Include connection lifecycle events. Debug level or v also enables these.
 log-connections = false
-# Application counter interval. 0s disables; otherwise at least 1s.
+# Application counters and per-path link_stats interval. 0s disables; otherwise >= 1s.
+# tx_rate_mbps is local sending, not download capacity. Check pressed before interpreting it.
 # TCP bytes settle on close. UDP sent counts submissions, not delivery.
 stats-interval = "30s"
 # Include verbose upstream diagnostics, which may contain endpoint addresses.

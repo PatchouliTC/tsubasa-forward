@@ -2,7 +2,7 @@
 
 [Full client configuration reference](examples/full-config.toml)
 
-This Linux walkthrough uses Tsubasa **301.01** (`v1.301.1`, wire protocol 1) and the independent `tsubasa-forward` client. The example forwards to services on the server's own tunnel address. It does not route the client's whole network, enable NAT or allow traffic between peers.
+This Linux walkthrough uses Tsubasa **310.29** (`v1.310.29`, wire protocol 2) and the independent `tsubasa-forward` client. The example forwards to services on the server's own tunnel address. It does not route the client's whole network, enable NAT or allow traffic between peers.
 
 ```text
 Client application       tsubasa-forward       tsubasa-tun              Service on hub
@@ -12,7 +12,9 @@ Client application       tsubasa-forward       tsubasa-tun              Service 
 
 ## 1. Install and plan addresses
 
-Download the server from [Tsubasa 301.01](https://github.com/AFK-in-RL/tsubasa/releases/tag/v301.01) and the client from [tsubasa-forward v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1). Verify each archive against its own publisher's checksums. The client archive does **not** contain the server. With Go 1.27.3 or later, the server can also be installed using `go install github.com/AFK-in-RL/tsubasa/cmd/tsubasa-tun@v1.301.1`; build the client with `go build -o tsubasa-forward ./cmd/tsubasa-forward` from this repository.
+When migrating a client from 0.2.x, remove `failover` and `cc-compete`. Path failure detection is automatic. `cc-compete=true` is rejected. Back up the old configuration and keep a matching wire 1 client/server pair available for rollback.
+
+Download the server from [Tsubasa 310.29](https://github.com/AFK-in-RL/tsubasa/releases/tag/v310.29) and the [v0.3.0 client](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0). Verify each archive against its publisher's checksums and confirm both binaries report wire protocol 2 with `-version`. For a 300/301 server, use [v0.2.1 and its wire 1 guide](https://github.com/PatchouliTC/tsubasa-forward/blob/release/0.2/DEPLOYMENT.md) instead. With Go 1.27.3 or later, the server can also be installed using `go install github.com/AFK-in-RL/tsubasa/cmd/tsubasa-tun@v1.310.29`; build the client with `go build -o tsubasa-forward ./cmd/tsubasa-forward` from this repository.
 
 - Use a tunnel subnet that does not overlap your LAN or other VPNs. `10.77.0.1/24` belongs to the **server**. Assign `10.77.0.3/24` to this **client**. Each concurrently active client needs a different address and password. All mappings within this process share them.
 - `hub.example:15300` stands for the server's reachable **outer** hostname or IP and UDP port. The client does not register its public IP. Allow this UDP port from authorized networks in the host and provider firewalls. Do not expose application ports publicly for this walkthrough.
@@ -20,7 +22,7 @@ Download the server from [Tsubasa 301.01](https://github.com/AFK-in-RL/tsubasa/r
 
 ## 2. Configure the server
 
-The commands below assume a new installation with `tsubasa-tun` installed at `/usr/local/bin/tsubasa-tun`. If you already have a service, back up its configuration, add a new peer instead of overwriting other entries, and restart the existing unit rather than starting a second instance.
+The commands below assume a new installation with `tsubasa-tun` installed at `/usr/local/bin/tsubasa-tun`. If you already have a service, back up its configuration, add a new peer instead of overwriting other entries, and reload the peer file in the existing 310 service rather than starting a second instance.
 
 Create `/etc/tsubasa` with restricted access. Save the following **server** config as `/etc/tsubasa/tun.toml`:
 
@@ -39,7 +41,7 @@ fec = false
 obfs = true
 ```
 
-This guide enables `streams = true` on the server and `obfs = true` on both ends. All four client examples use the same setting. If you connect to an existing server, match its `obfs` setting; changing it on the server requires updating all clients.
+This guide enables `streams = true` on the server and `obfs = true` on both ends. All client examples use the same setting. If you connect to an existing server, match its `obfs` setting; changing it on the server requires updating all clients.
 
 Generate one long random secret per client, for example with `openssl rand -hex 32`. Transfer it privately to that client. Save the following as `/etc/tsubasa/peers.toml`, **replacing the placeholder**:
 
@@ -48,6 +50,8 @@ Generate one long random secret per client, for example with `openssl rand -hex 
 password = "REPLACE_WITH_A_UNIQUE_RANDOM_SECRET"
 ips = ["10.77.0.3"]
 ```
+
+For a stream-only peer, replace the `ips` line with `ips = "none"`, keep `streams = true` on the server, and use [stream-only.toml](examples/stream-only.toml) instead of the packet-capable client below. Do not configure `tun-addr` for that peer. The server will refuse packet traffic. For an addressed peer the client advertises only the individual host addresses (/32 and /128), not the network prefixes.
 
 `ips` authorizes inner **source** addresses, not destinations. A bare IPv4 address means `/32`; do not grant the whole `/24` to one client. `peers` does not assign an address via DHCP. Do not set a global server password or server-side `TSUBASA_PASSWORD` if only listed peers should authenticate. The peer name is a server-side label, not a client login field.
 
@@ -68,7 +72,7 @@ Only run the temporary service in a trusted test environment and stop it after t
 
 ## 3. Configure the client
 
-Start with [tcp.toml](examples/tcp.toml) for the HTTP test. For both TCP and UDP, create `client.toml` as below. Remove the UDP table unless you have a UDP service at `10.77.0.1:5000`. Replace `hub.example` with the actual endpoint. Never put secrets in tracked examples.
+For an addressed peer, start with [tcp.toml](examples/tcp.toml) for the HTTP test. For both TCP and UDP, create `client.toml` as below. Remove the UDP table unless you have a UDP service at `10.77.0.1:5000`. Replace `hub.example` with the actual endpoint. Never put secrets in tracked examples.
 
 ```toml
 [session]
@@ -113,13 +117,15 @@ export TSUBASA_PASSWORD
 unset TSUBASA_PASSWORD
 ```
 
-Alternatively, set `password` under `[session]` in the private file and unset `TSUBASA_PASSWORD` before starting. A nonempty environment variable wins. Use `-config` explicitly. The shipped examples reuse the same address: run one at a time. [multi.toml](examples/multi.toml) also assumes services on TCP 9000 and 8443; [udp.toml](examples/udp.toml) assumes DNS on TCP/UDP 53. No sample starts those services.
+Alternatively, set `password` under `[session]` in the private file and unset `TSUBASA_PASSWORD` before starting. A nonempty environment variable wins. Use `-config` explicitly. The examples overlap in their listeners or tunnel addresses: run one at a time. [multi.toml](examples/multi.toml) also assumes services on TCP 9000 and 8443; [udp.toml](examples/udp.toml) assumes DNS on TCP/UDP 53. No sample starts those services.
 
 Before the first start, `./tsubasa-forward -config client.toml -check-runtime` also checks for a nonempty password, resolves the server and temporarily binds the local ports. Do not run this against the ports of an active instance. It does not authenticate or validate the remote route; use the following end-to-end checks for that.
 
-## 4. Verify both paths
+## 4. Verify your selected paths
 
-In another client terminal, run `curl --noproxy '*' http://127.0.0.1:18080/`. Expect `tsubasa-forward OK` from the temporary HTTP server. For UDP, send a protocol-appropriate request to the mapped local UDP port and verify its reply. A local bind or a successful handshake alone does not test the target.
+For `ips = "none"`, check only the normal stream and datagram paths below. Expect `packet_configured=false`; do not force packets or disable streams for that peer. The fallback tests require an addressed peer.
+
+Start the client with `-log-connections` to see per-connection paths. In a second terminal, run `curl --noproxy '*' http://127.0.0.1:18080/`. Expect `tsubasa-forward OK` from the temporary HTTP server. For UDP, send a protocol-appropriate request to the mapped local UDP port and verify its reply. A local bind or a successful handshake alone does not test the target.
 
 | Check | Expected result |
 | --- | --- |
@@ -130,4 +136,4 @@ In another client terminal, run `curl --noproxy '*' http://127.0.0.1:18080/`. Ex
 
 `auto` switches only when the preferred capability is unavailable. It never retries a refused target over another path, replays a request or connects directly. If streams work but packets fail, check the exact peer IP, duplicate addresses, service bind and firewall rules first. Domain targets in packet mode need a tunnel-reachable IPv4 `packet-dns` for A queries. To access another client, review the impact of `client-to-client` first; to reach external networks with packets, configure forwarding and return routing separately.
 
-On Linux, validate edits with `-check` before sending `SIGHUP` to the client. Changes to credentials, endpoint, wire, packet stack or FEC require a restart. Server peer changes require a server restart and can interrupt other sessions. See the [README](README.md#reload-and-logs) for reload boundaries.
+On Linux, validate edits with `-check` before sending `SIGHUP` to the client. Changes to credentials, endpoint, wire, packet stack or FEC require a restart. On a 310 server with `-peers`, send `SIGHUP` to the server process to reload the peer file. Changed or removed peers lose their sessions. This does not reload the whole server configuration. If `-control` is configured, `POST /v1/reload` performs the same peer reload; keep the management interface private. See the [README](README.md#reload-and-logs) for reload boundaries.

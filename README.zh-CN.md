@@ -2,18 +2,23 @@
 
 [English](README.md)
 
-**兼容性：** v0.2.1 使用 Tsubasa 301.01（Wire v1），适用于 300/301 服务端，不能连接 310（Wire v2）。Packet 自动回退不改变握手版本。
+| 服务端版本 | Forward 下载 | 握手协议 |
+| --- | --- | --- |
+| Tsubasa 310.29 | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) | Wire v2 |
+| Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · [维护分支](https://github.com/PatchouliTC/tsubasa-forward/tree/release/0.2) | Wire v1 |
+
+升级前请在两端执行 `-version` 核对协议版本，Packet 自动回退不能跨协议代际。
 
 基于 [Tsubasa](https://github.com/AFK-in-RL/tsubasa) 的独立非官方端口转发客户端。多个本地 TCP、UDP 单播端口共用一个客户端会话。只监听回环地址，不需要客户端系统 TUN 或 SOCKS 代理。同一主机上的其他进程也能访问这些端口。
 
 > [!IMPORTANT]
 > **强烈建议使用者阅读[完整参考配置](examples/full-config.toml)，并以配置文件模式（`-config`）运行。** 请将示例复制为 `client.toml`，只保留需要的映射，替换示例地址后再用 `-check` 校验。
 
-首次部署请先看[服务端、Peer 与客户端部署指南](DEPLOYMENT.md)。所有示例都启用 `obfs = true`，服务端与客户端必须一致。服务端保留 `streams = true`，客户端使用自动回退模式，`tun-addr` 必须与服务端为该密码授权的 `ips` 匹配。
+首次部署请先看[服务端、Peer 与客户端部署指南](DEPLOYMENT.md)。所有示例都启用 `obfs = true`，服务端与客户端必须一致。服务端保留 `streams = true`，自动回退示例中的 `tun-addr` 必须与服务端授权的 `ips` 匹配。若 Peer 为 `ips = "none"`，请直接使用[纯流示例](examples/stream-only.toml)，不要填写 `tun-addr`。
 
 ## 快速开始
 
-需要 Go 1.27.3 或更高版本。以下命令在仓库根目录执行：
+下载发布包后，解压并在解压目录运行，跳过第一行编译命令。仅从源码构建时需要 Go 1.27.3 或更高版本。
 
 ```sh
 go build -o tsubasa-forward ./cmd/tsubasa-forward
@@ -37,7 +42,7 @@ TCP 的 `connection_error` 保留原始 `error`，并新增 `reason`。累计 `f
 - `client_reset`、`target_reset`、`socket_reset`：本地应用侧、目标侧或方向无法确定的连接重置/断管。
 - `connect_timeout`、`idle_timeout`、`io_timeout`：建连、空闲或读写超时。
 - `connection_refused`、`stream_unavailable`：明确的连接拒绝或缺少流能力。
-- `session_interrupted`、`stream_reset`：流连接关闭或单流重置。上游 301.01 未公开对应错误类型，按已知错误识别；无法仅靠流重置判断目标拒绝或复位。
+- `session_interrupted`、`stream_reset`：流连接关闭或单流重置。上游 310.29 未公开对应错误类型，按已知错误识别；无法仅靠流重置判断目标拒绝或复位。
 - `open_error`、`io_error`：未归类的打开失败或传输错误。
 
 进程统计中的 `goroutines` 为当前协程数，`gc_cycles` 为累计 GC 周期数，`heap_objects_bytes` 为 Go 堆对象占用，不等于 RSS。
@@ -66,9 +71,17 @@ Linux 下可向以 `-config` 启动的进程发送 `SIGHUP`。解析校验、绑
 
 日志默认写入标准错误。`log-format = "json"` 逐行输出 JSON，`log-file` 应为私有普通文件；轮转后可发送 `SIGHUP` 重新打开。详细日志可能包含网络地址。`stats-interval` 控制累计统计；TCP 字节在连接结束后结算，UDP `sent` 只表示提交给底层，不代表远端已收到。
 
+## 迁移至 Wire v2
+
+两端须同步升级。启动日志增加 `wire_version`，上游明确报告协议不兼容时会输出 `wire_version_mismatch`，不会自动降级。请删除旧配置的 `failover` 和 `cc-compete`。前者改为上游自动判断；正数时长和 `cc-compete=false` 仍可读取并给出弃用警告，显式 `cc-compete=true` 会报错。
+
+客户端只向 Hub 通告本机配置的 `/32`、`/128` 地址，不通告整个网段。如果服务端 Peer 设置 `ips = "none"`，请使用[纯流配置](examples/stream-only.toml)，不配置内部地址，也不支持 Packet 回退。
+
+开启 `stats-interval` 后另有 `link_stats` 事件。`relay_tx_mbps`、`relay_rx_mbps` 是上游 relay 字节计数的区间速率，不等于应用有效吞吐或实际线路占用。每条路径独立提供平滑 RTT、波动、队列时延、双向丢包和 `tx_rate_mbps`。`pressed=false` 时只能说明实际观测到的本端发送速率，不能当作链路容量；这也不是对端的下行带宽预测。未知速率和丢包在 JSON 中为 `null`。
+
 ## 发布与下载
 
-在 [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases) 选择对应系统和架构的压缩包，同时下载 `SHA256SUMS`。Linux 下可在同一目录运行 `sha256sum --ignore-missing -c SHA256SUMS` 校验后再解压。每个包内含可执行程序、四份配置示例、双语文档和许可声明。
+在 [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases) 选择对应系统和架构的压缩包，同时下载 `SHA256SUMS`。Linux 下可在同一目录运行 `sha256sum --ignore-missing -c SHA256SUMS` 校验后再解压。v0.3.0 包内含可执行程序、五份配置示例、部署指南、双语文档和许可声明。
 
 维护者推送 `v0.1.0` 形式的标签后，CI 通过才会发布 Linux、Windows 和 macOS 的 amd64、arm64 构建。`v0.1.0-rc.1` 形式的标签会标记为预发布。普通分支推送及 PR 只执行检查。要在 Linux 本地试打包，请确保 `dist/` 为空，执行 `bash scripts/package.sh v0.1.0`，不会发布到 GitHub。标签只指定客户端版本，不改变 Tsubasa 库版本。
 

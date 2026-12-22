@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.0 — wire 2
+
+- Target Tsubasa 310.29. Both endpoints must speak wire 2. Keep v0.2.1 for 300/301 servers.
+- Announce only configured host addresses and add a stream-only example for `ips = "none"`.
+- Surface incompatible handshakes and report relay rates and per-path measurements alongside interval statistics.
+- Warn about obsolete `failover` and `cc-compete=false`; reject `cc-compete=true`.
+
 ## v0.2.1
 
 - Stay on wire protocol 1 with Tsubasa 301.01 (`v1.301.1`). Use this line with 300/301 servers, not 310 (wire 2).

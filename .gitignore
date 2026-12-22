@@ -15,6 +15,7 @@
 !/examples/multi.toml
 !/examples/udp.toml
 !/examples/full-config.toml
+!/examples/stream-only.toml
 .env
 .env.*
 *.pem

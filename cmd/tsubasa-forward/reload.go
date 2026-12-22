@@ -27,6 +27,7 @@ type manager struct {
 	ctx     context.Context
 	cancel  context.CancelFunc
 	routes  routes
+	link    *linkSampler // sampled by the control loop only
 	log     *eventLog
 	mu      sync.Mutex // admissions, listener generation and counts are updated together
 	ports   map[string]*listenerState
@@ -293,6 +294,9 @@ func (m *manager) loop(o options, signals <-chan os.Signal, available, datagrams
 			return err
 		case <-ch:
 			m.stats()
+			if m.link != nil {
+				m.log.info("link_stats", m.link.sample(time.Now())...)
+			}
 		case <-signals:
 			n, e := reread(o)
 			if e == nil {
@@ -305,6 +309,10 @@ func (m *manager) loop(o options, signals <-chan os.Signal, available, datagrams
 				m.log.failure("reload_rejected", "error", e.Error())
 				continue
 			}
+			if m.link != nil && n.interval != o.interval {
+				m.link.sample(time.Now())
+			}
+			m.log.warnDeprecated(n)
 			o = n
 			reset()
 			m.log.info("reload_applied", "mappings", len(o.maps), "max_conns", o.max, "max_flows", o.maxFlows)

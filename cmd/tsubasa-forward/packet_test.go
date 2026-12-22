@@ -28,7 +28,7 @@ func TestSelection(t *testing.T) {
 		wantS, wantP int
 		wantErr      error
 	}{
-		{"auto", nil, 1, 0, nil}, {"auto", relay.ErrNoStreams, 1, 1, nil}, {"auto", relay.ErrOldStreams, 1, 1, nil}, {"auto", reset, 1, 0, reset}, {"packet", nil, 0, 1, nil}, {"stream", relay.ErrNoStreams, 1, 0, relay.ErrNoStreams}} {
+		{"auto", nil, 1, 0, nil}, {"auto", relay.ErrNoStreams, 1, 1, nil}, {"auto", errors.Join(relay.ErrNoStreams, errors.New("wrapped")), 1, 1, nil}, {"auto", reset, 1, 0, reset}, {"packet", nil, 0, 1, nil}, {"stream", relay.ErrNoStreams, 1, 0, relay.ErrNoStreams}} {
 		f := &fakeRoute{err: tc.cause}
 		r := routes{f, f, tc.mode, time.Second}
 		_, _, err := r.open(t.Context(), "x:1")

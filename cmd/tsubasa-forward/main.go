@@ -29,6 +29,7 @@ type options struct {
 	udpIdle          time.Duration
 	maxFlows         int
 	logOptions
+	deprecated []string
 	configPath string
 	args       []string
 	wireOptions
@@ -80,6 +81,11 @@ func main() {
 	if o.version {
 		printVersion()
 		return
+	}
+	if o.check || o.checkRuntime {
+		for _, key := range o.deprecated {
+			fmt.Fprintf(os.Stderr, "warning: %s is ignored by Tsubasa 310; remove it\n", key)
+		}
 	}
 	if o.checkRuntime {
 		if err := checkRuntime(context.Background(), o, os.Stdout); err != nil {
@@ -160,7 +166,9 @@ func run(parent context.Context, o options, hup <-chan os.Signal) error {
 	if err != nil {
 		return err
 	}
-	cfg.Logger = log.New(events, "", 0)
+	events.warnDeprecated(o)
+	diag := &handshakeLog{events: events}
+	cfg.Logger = log.New(diag, "", 0)
 	if o.report > 0 {
 		cfg.OnReport = func(s string) { events.info("link_report", "detail", s) }
 	}
@@ -178,6 +186,7 @@ func run(parent context.Context, o options, hup <-chan os.Signal) error {
 	if err != nil {
 		return err
 	}
+	cfg.Inner = settings.innerHosts()
 	app := newPacketPort(ctx, settings)
 	app.events = events
 	defer app.Close()
@@ -186,6 +195,9 @@ func run(parent context.Context, o options, hup <-chan os.Signal) error {
 	go func() { ready <- c.Start(ctx) }()
 	select {
 	case <-boot.Done():
+		if diag.mismatch.Load() && parent.Err() == nil {
+			return fmt.Errorf("startup: incompatible wire version reported; use a Tsubasa 310 server for wire v%d or Forward v0.2.1 for 300/301: %w", crypto.Version, boot.Err())
+		}
 		return fmt.Errorf("startup: %w", boot.Err())
 	case err := <-ready:
 		if err != nil {
@@ -196,12 +208,14 @@ func run(parent context.Context, o options, hup <-chan os.Signal) error {
 	defer func() { cancel(); c.Wait() }()
 	client, library := buildVersions()
 	events.info("session_established",
-		"client_version", client, "tsubasa_library", library,
+		"client_version", client, "tsubasa_library", library, "wire_version", crypto.Version,
 		"server", o.server, "configured_transport", o.transport,
 		"streams", c.StreamsAvailable(), "datagrams", c.DatagramsAvailable(),
 		"packet_configured", settings.v4.IsValid(),
 		"mappings", len(o.maps), "max_conns", o.max, "max_flows", o.maxFlows)
 	m := newManager(ctx, routes{c, app, o.mode, o.dialTimeout}, events)
+	m.link = &linkSampler{client: c}
+	m.link.sample(time.Now())
 	err = m.loop(o, hup, c.StreamsAvailable, c.DatagramsAvailable)
 	m.stats()
 	events.info("stopped")

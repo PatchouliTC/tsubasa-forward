@@ -31,7 +31,7 @@ func TestFailureReasons(t *testing.T) {
 		{syscall.EPIPE, "socket_reset"}, {syscall.ECONNREFUSED, "connection_refused"},
 		{context.DeadlineExceeded, "connect_timeout"},
 		{&transferError{context.DeadlineExceeded, false}, "io_timeout"},
-		{relay.ErrOldStreams, "stream_unavailable"},
+		{fmt.Errorf("open: %w", relay.ErrNoStreams), "stream_unavailable"},
 		{fmt.Errorf("read: %w", errors.New("stream: connection closed")), "session_interrupted"},
 		{errors.New("stream: reset"), "stream_reset"},
 		{errors.New("other"), "open_error"},

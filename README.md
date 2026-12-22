@@ -2,7 +2,12 @@
 
 [简体中文](README.zh-CN.md)
 
-**Compatibility:** v0.2.1 uses Tsubasa 301.01 (wire 1) for 300/301 servers. It cannot connect to 310 servers (wire 2). Packet fallback does not change the handshake version.
+| Server | Forward download | Wire protocol |
+| --- | --- | --- |
+| Tsubasa 310.29 | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) | 2 |
+| Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · [maintenance branch](https://github.com/PatchouliTC/tsubasa-forward/tree/release/0.2) | 1 |
+
+Check both binaries with `-version` before upgrading. Packet fallback cannot bridge different wire versions.
 
 An independent client built on [Tsubasa](https://github.com/AFK-in-RL/tsubasa).
 This is not an official Tsubasa release. Building from source requires Go 1.27.3 or later.
@@ -16,13 +21,12 @@ these listeners.
 > **We strongly recommend reading the [full configuration example](examples/full-config.toml) and running `tsubasa-forward` with `-config`.** Copy the example to `client.toml`, keep only the mappings you need, and replace the example addresses. Run `./tsubasa-forward -config client.toml -check` before starting.
 
 See the [server and client deployment guide](DEPLOYMENT.md) for a matching
-`tsubasa-tun` server, peer and client. All examples enable automatic packet
+`tsubasa-tun` server, peer and client. The default examples enable automatic packet
 fallback. The client address must be authorized by the peer's `ips` entry.
 
 ## Run a TCP forward from the command line
 
-From the repository root, with `TSUBASA_PASSWORD` set to the password for your
-server, run:
+From an extracted release, skip the build command. Set `TSUBASA_PASSWORD` to your peer password before starting:
 
 ```sh
 go build -o tsubasa-forward ./cmd/tsubasa-forward
@@ -39,7 +43,7 @@ reachable. For TLS, the application still needs to verify the service's name.
 ## Configure mappings
 
 Start with [one TCP listener](examples/tcp.toml), [several TCP
-listeners](examples/multi.toml), or [TCP and UDP on the same port](examples/udp.toml).
+listeners](examples/multi.toml), [TCP and UDP on the same port](examples/udp.toml), or [stream-only](examples/stream-only.toml) for a peer with `ips = "none"`.
 Copy the example to a private file, replace the example addresses, then run:
 
 ```sh
@@ -58,19 +62,6 @@ server within the startup timeout and briefly binds all configured TCP and UDP
 listeners together. An existing instance on those ports will cause a conflict.
 It releases the ports on exit and does not authenticate, resolve application
 targets, or test peer permissions, tunnel DNS, reachability or FakeTCP privileges.
-
-Each TCP `connection_error` includes a `reason` and the underlying `error`.
-The cumulative `failed_by_reason` map sums to `failed` (absent keys are zero).
-It separates `client_reset`, `target_reset`, `socket_reset` (side unknown),
-`connection_refused`, `connect_timeout`, `idle_timeout`, `io_timeout`,
-`stream_unavailable`, `session_interrupted`, `stream_reset`, `open_error`
-and `io_error`. A client cancellation still counts. A stream reset alone does
-not prove that a target reset its socket. Stream close/reset classification is
-best effort because Tsubasa 301.01 does not export those error types.
-Shutdown, admission rejections and UDP counters remain separate from TCP failures.
-
-Process statistics include `goroutines`, cumulative `gc_cycles` and
-`heap_objects_bytes` (Go heap objects, not total resident memory).
 
 Use the project's TOML subset: scalar keys and single-level tables. Either set
 `listen`, `target` and optionally `network` at the top level, or use one
@@ -117,11 +108,33 @@ Existing TCP connections keep their original targets, even when a listener is
 removed. Changing a UDP target, mode or mapping name retires affected flows;
 in-flight replies can be lost. Lowering a limit does not evict existing flows.
 
-After the initial handshake, the `session_established` info event reports local
+After the initial handshake, the `session_established` info event reports `wire_version`, local
 `client_version` and `tsubasa_library`, the configured server and transport,
 and negotiated `streams` and `datagrams` capabilities. `packet_configured`
 means an inner address was supplied, not that fallback is active. The server's
 release number is not advertised.
+
+## Migrating to wire 2
+
+Upgrade both endpoints together. The client logs `wire_version` on startup and
+surfaces `wire_version_mismatch` when the upstream handshake reports incompatible
+versions. It does not downgrade. Remove `failover` (now automatic) and
+`cc-compete` (removed). Legacy positive `failover` and `cc-compete=false` are
+accepted with a warning; `cc-compete=true` is an error even with `cc=true`.
+
+The client announces only its configured host addresses (/32 and /128), not
+its entire subnet. For a server peer with `ips = "none"`, use the
+[stream-only example](examples/stream-only.toml) without a tunnel address.
+That peer cannot use packet fallback.
+
+With `stats-interval` enabled, `link_stats` reports interval rates in decimal
+Mbit/s from relay byte counters, **not** application goodput or wire utilization.
+Each path reports smoothed RTT, variation, queue delay, directional loss and
+`tx_rate_mbps`. If `pressed=false`, the rate is an observation, not a capacity
+estimate. Neither value measures available download bandwidth. Unknown rates
+and loss appear as `null` in JSON. The existing `stats` event is unchanged.
+
+## Logging and statistics
 
 Logs default to stderr. `log-format = "json"` writes one event per line. A
 `log-file` must be a private regular file; `SIGHUP` reopens it after rotation.
@@ -129,9 +142,22 @@ Verbose logs can include network addresses. `stats-interval` enables process
 counters. TCP byte totals are updated when connections end. UDP `sent` counts
 local submissions, not confirmed deliveries.
 
+Each TCP `connection_error` includes a `reason` and the underlying `error`.
+The cumulative `failed_by_reason` map sums to `failed` (absent keys are zero).
+It separates `client_reset`, `target_reset`, `socket_reset` (side unknown),
+`connection_refused`, `connect_timeout`, `idle_timeout`, `io_timeout`,
+`stream_unavailable`, `session_interrupted`, `stream_reset`, `open_error`
+and `io_error`. A client cancellation still counts. A stream reset alone does
+not prove that a target reset its socket. Stream close/reset classification is
+best effort because Tsubasa 310.29 does not export those error types.
+Shutdown, admission rejections and UDP counters remain separate from TCP failures.
+
+Process statistics include `goroutines`, cumulative `gc_cycles` and
+`heap_objects_bytes` (Go heap objects, not total resident memory).
+
 ## Releases
 
-Download the archive for your OS and CPU from [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases). Each archive contains the executable, four configuration examples, both READMEs and license notices. Download `SHA256SUMS` alongside the archive. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS` before extracting it.
+Download the archive for your OS and CPU from [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases). The v0.3.0 archive contains the executable, five examples, the deployment guide, both READMEs and license notices. Download `SHA256SUMS` alongside the archive. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS` before extracting it.
 
 For maintainers: pushing a version tag such as `v0.1.0` runs CI and publishes Linux, Windows and macOS builds for amd64 and arm64. Tags such as `v0.1.0-rc.1` publish a prerelease. Branch pushes and pull requests only run checks. To build archives locally without publishing, run `bash scripts/package.sh v0.1.0` on Linux with an empty `dist/` directory. The tag sets the client version, not the Tsubasa library version.
 

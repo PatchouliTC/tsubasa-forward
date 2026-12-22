@@ -5,8 +5,8 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-
 	"math"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -17,8 +17,8 @@ import (
 type wireOptions struct {
 	transport, window, policy, streamWindow, connWindow, sendBuffer string
 	mtu, innerMTU, depth                                            int
-	calibrate, pmtu, tail, reorder, cc, compete                     bool
-	keepalive, failover, hold, report                               time.Duration
+	calibrate, pmtu, tail, reorder, cc                              bool
+	keepalive, hold, report                                         time.Duration
 	fec                                                             relay.FECConfig
 }
 
@@ -31,7 +31,6 @@ func (w *wireOptions) flags(fs *flag.FlagSet) {
 	fs.StringVar(&w.window, "window", "auto", "packet sizing window: auto, none or LO-HI")
 	fs.StringVar(&w.policy, "policy", "auto", "packet sizing: auto, padup, split")
 	fs.DurationVar(&w.keepalive, "keepalive", 15*time.Second, "session keepalive (0 off)")
-	fs.DurationVar(&w.failover, "failover", 5*time.Second, "session silence threshold")
 	fs.DurationVar(&w.report, "report", 0, "link scorecard interval (0 off)")
 	fs.BoolVar(&w.tail, "tail-repair", true, "send proactive Stream repairs")
 	fs.StringVar(&w.streamWindow, "stream-window", "8MiB", "per-stream receive window")
@@ -46,9 +45,20 @@ func (w *wireOptions) flags(fs *flag.FlagSet) {
 	fs.BoolVar(&w.reorder, "reorder", true, "resequence Packet traffic")
 	fs.IntVar(&w.depth, "reorder-depth", 256, "Packet reorder queue limit")
 	fs.DurationVar(&w.hold, "reorder-hold", 40*time.Millisecond, "Packet reorder wait")
-	fs.BoolVar(&w.cc, "cc", false, "experimental Packet congestion control")
-	fs.BoolVar(&w.compete, "cc-compete", false, "Packet competition mode (requires cc)")
+	fs.BoolVar(&w.cc, "cc", false, "experimental Packet pacing at the shared path rate")
 }
+
+// Announce only the addresses we own, never the full interface subnet.
+func (p packetSettings) innerHosts() []netip.Prefix {
+	var hosts []netip.Prefix
+	for _, ip := range []netip.Addr{p.v4, p.v6} {
+		if ip.IsValid() {
+			hosts = append(hosts, netip.PrefixFrom(ip, ip.BitLen()))
+		}
+	}
+	return hosts
+}
+
 func capacity(key, s string) (uint64, error) {
 	mul := uint64(1)
 	for i, suffix := range []string{"KiB", "MiB", "GiB", "B"} {
@@ -75,8 +85,8 @@ func (o options) relayConfig(key []byte) (relay.Config, error) {
 	if w.innerMTU < 1280 || w.innerMTU > 1380 || w.mtu < 1280 || w.mtu > 65507 {
 		return c, errors.New("tun-mtu must be 1280..1380; mtu must be 1280..65507")
 	}
-	if w.keepalive < 0 || w.failover <= 0 || w.depth < 1 || w.depth > 65535 || w.hold <= 0 || w.fec.MaxGen <= 0 {
-		return c, errors.New("invalid keepalive, failover, reorder or fec-gen")
+	if w.keepalive < 0 || w.depth < 1 || w.depth > 65535 || w.hold <= 0 || w.fec.MaxGen <= 0 {
+		return c, errors.New("invalid keepalive, reorder or fec-gen")
 	}
 	var err error
 	if c.StreamWindow, err = capacity("stream-window", w.streamWindow); err != nil {
@@ -114,9 +124,7 @@ func (o options) relayConfig(key []byte) (relay.Config, error) {
 	c.Reorder = w.reorder
 	c.ReorderDepth = w.depth
 	c.ReorderHold = w.hold
-	c.Failover = w.failover
 	c.CC = w.cc
-	c.CCCompete = w.compete
 	c.Report = w.report
 	c.Measure = w.cc || w.report > 0
 	return c, c.Validate()

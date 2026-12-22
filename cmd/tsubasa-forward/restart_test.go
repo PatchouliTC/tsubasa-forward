@@ -26,7 +26,7 @@ func TestStreamAfterServerRestart(t *testing.T) {
 	if _, err := rand.Read(key); err != nil {
 		t.Fatal(err)
 	}
-	cfg := relay.Config{PSK: key, MaxWire: 1452, Failover: time.Second}
+	cfg := relay.Config{PSK: key, MaxWire: 1452}
 	serverCfg := cfg
 	serverCfg.Streams = true
 	serverCfg.Dial = func(_ context.Context, network, addr string) (net.Conn, error) {
