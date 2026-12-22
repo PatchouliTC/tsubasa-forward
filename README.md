@@ -2,6 +2,8 @@
 
 [简体中文](README.zh-CN.md)
 
+**Compatibility:** v0.2.1 uses Tsubasa 301.01 (wire 1) for 300/301 servers. It cannot connect to 310 servers (wire 2). Packet fallback does not change the handshake version.
+
 An independent client built on [Tsubasa](https://github.com/AFK-in-RL/tsubasa).
 This is not an official Tsubasa release. Building from source requires Go 1.27.3 or later.
 
@@ -64,7 +66,7 @@ It separates `client_reset`, `target_reset`, `socket_reset` (side unknown),
 `stream_unavailable`, `session_interrupted`, `stream_reset`, `open_error`
 and `io_error`. A client cancellation still counts. A stream reset alone does
 not prove that a target reset its socket. Stream close/reset classification is
-best effort because Tsubasa 300.05 does not export those error types.
+best effort because Tsubasa 301.01 does not export those error types.
 Shutdown, admission rejections and UDP counters remain separate from TCP failures.
 
 Process statistics include `goroutines`, cumulative `gc_cycles` and

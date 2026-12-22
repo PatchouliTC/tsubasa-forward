@@ -2,6 +2,8 @@
 
 [English](README.md)
 
+**兼容性：** v0.2.1 使用 Tsubasa 301.01（Wire v1），适用于 300/301 服务端，不能连接 310（Wire v2）。Packet 自动回退不改变握手版本。
+
 基于 [Tsubasa](https://github.com/AFK-in-RL/tsubasa) 的独立非官方端口转发客户端。多个本地 TCP、UDP 单播端口共用一个客户端会话。只监听回环地址，不需要客户端系统 TUN 或 SOCKS 代理。同一主机上的其他进程也能访问这些端口。
 
 > [!IMPORTANT]
@@ -35,7 +37,7 @@ TCP 的 `connection_error` 保留原始 `error`，并新增 `reason`。累计 `f
 - `client_reset`、`target_reset`、`socket_reset`：本地应用侧、目标侧或方向无法确定的连接重置/断管。
 - `connect_timeout`、`idle_timeout`、`io_timeout`：建连、空闲或读写超时。
 - `connection_refused`、`stream_unavailable`：明确的连接拒绝或缺少流能力。
-- `session_interrupted`、`stream_reset`：流连接关闭或单流重置。上游 300.05 未公开对应错误类型，按已知错误识别；无法仅靠流重置判断目标拒绝或复位。
+- `session_interrupted`、`stream_reset`：流连接关闭或单流重置。上游 301.01 未公开对应错误类型，按已知错误识别；无法仅靠流重置判断目标拒绝或复位。
 - `open_error`、`io_error`：未归类的打开失败或传输错误。
 
 进程统计中的 `goroutines` 为当前协程数，`gc_cycles` 为累计 GC 周期数，`heap_objects_bytes` 为 Go 堆对象占用，不等于 RSS。

@@ -2,7 +2,7 @@
 
 [Full client configuration reference](examples/full-config.toml)
 
-This Linux walkthrough uses Tsubasa **300.05** (`v1.300.5`, wire protocol 1) and the independent `tsubasa-forward` client. The example forwards to services on the server's own tunnel address. It does not route the client's whole network, enable NAT or allow traffic between peers.
+This Linux walkthrough uses Tsubasa **301.01** (`v1.301.1`, wire protocol 1) and the independent `tsubasa-forward` client. The example forwards to services on the server's own tunnel address. It does not route the client's whole network, enable NAT or allow traffic between peers.
 
 ```text
 Client application       tsubasa-forward       tsubasa-tun              Service on hub
@@ -12,7 +12,7 @@ Client application       tsubasa-forward       tsubasa-tun              Service 
 
 ## 1. Install and plan addresses
 
-Download the server from [Tsubasa 300.05](https://github.com/AFK-in-RL/tsubasa/releases/tag/v300.05) and the client from [tsubasa-forward Releases](https://github.com/PatchouliTC/tsubasa-forward/releases). Verify each archive against its own publisher's checksums. The client archive does **not** contain the server. With Go 1.27.3 or later, the server can also be installed using `go install github.com/AFK-in-RL/tsubasa/cmd/tsubasa-tun@v1.300.5`; build the client with `go build -o tsubasa-forward ./cmd/tsubasa-forward` from this repository.
+Download the server from [Tsubasa 301.01](https://github.com/AFK-in-RL/tsubasa/releases/tag/v301.01) and the client from [tsubasa-forward v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1). Verify each archive against its own publisher's checksums. The client archive does **not** contain the server. With Go 1.27.3 or later, the server can also be installed using `go install github.com/AFK-in-RL/tsubasa/cmd/tsubasa-tun@v1.301.1`; build the client with `go build -o tsubasa-forward ./cmd/tsubasa-forward` from this repository.
 
 - Use a tunnel subnet that does not overlap your LAN or other VPNs. `10.77.0.1/24` belongs to the **server**. Assign `10.77.0.3/24` to this **client**. Each concurrently active client needs a different address and password. All mappings within this process share them.
 - `hub.example:15300` stands for the server's reachable **outer** hostname or IP and UDP port. The client does not register its public IP. Allow this UDP port from authorized networks in the host and provider firewalls. Do not expose application ports publicly for this walkthrough.

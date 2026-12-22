@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.1
+
+- Stay on wire protocol 1 with Tsubasa 301.01 (`v1.301.1`). Use this line with 300/301 servers, not 310 (wire 2).
+- Include upstream stream cleanup after loss, packet FEC improvements and the four-slot frame parser for received and rebuilt packets.
+- The deployment guide and examples now enable `obfs` on both ends. Existing client defaults are unchanged; match your server.
+
 ## v0.2.0
 
 - Add a TCP `reason` to `connection_error` and cumulative `failed_by_reason` to `stats`. Retain the original error and total failure count.
