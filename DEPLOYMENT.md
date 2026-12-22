@@ -12,6 +12,9 @@ Client application       tsubasa-forward       tsubasa-tun              Service 
 
 ## 1. Install and plan addresses
 
+> [!WARNING]
+> **Client memory:** Budget at least **200 MiB per Forward instance** for light use, separate from the OS and other services. This is a starting point, not a hard limit to set. With a 128 MiB limit and no swap, the default client was OOM-killed after startup in a single 10 Mbit/s upload test on Linux/amd64. If using a container or systemd memory limit, check peak usage under realistic concurrency and slow targets, including socket buffers. A successful handshake does not verify memory headroom.
+
 When migrating a client from 0.2.x, remove `failover` and `cc-compete`. Path failure detection is automatic. `cc-compete=true` is rejected. Back up the old configuration and keep a matching wire 1 client/server pair available for rollback.
 
 Download the server from [Tsubasa 310.29](https://github.com/AFK-in-RL/tsubasa/releases/tag/v310.29) and the [v0.3.0 client](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0). Verify each archive against its publisher's checksums and confirm both binaries report wire protocol 2 with `-version`. For a 300/301 server, use [v0.2.1 and its wire 1 guide](https://github.com/PatchouliTC/tsubasa-forward/blob/release/0.2/DEPLOYMENT.md) instead. With Go 1.27.3 or later, the server can also be installed using `go install github.com/AFK-in-RL/tsubasa/cmd/tsubasa-tun@v1.310.29`; build the client with `go build -o tsubasa-forward ./cmd/tsubasa-forward` from this repository.

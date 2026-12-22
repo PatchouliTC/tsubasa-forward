@@ -17,6 +17,9 @@ one tsubasa client. Listeners bind only to loopback. The client needs neither a
 system TUN adapter nor a SOCKS proxy. Other processes on the same host can use
 these listeners.
 
+> [!WARNING]
+> **Client memory:** For light use, budget at least **200 MiB per Forward instance**, in addition to the OS and other services. In Linux/amd64 tests with default settings, a 128 MiB limit without swap caused the kernel to kill the client after startup, even with one 10 Mbit/s upload. Concurrent connections and slow targets can require more. This is sizing guidance, not an enforced minimum.
+
 > [!IMPORTANT]
 > **We strongly recommend reading the [full configuration example](examples/full-config.toml) and running `tsubasa-forward` with `-config`.** Copy the example to `client.toml`, keep only the mappings you need, and replace the example addresses. Run `./tsubasa-forward -config client.toml -check` before starting.
 
