@@ -54,7 +54,7 @@ func failureReason(err error, path string) string {
 		}
 		return "socket_reset"
 	}
-	// The v1.310.29 relay API does not export the internal stream sentinels.
+	// The relay API does not export the internal stream sentinels.
 	// Only match their exact leaf messages on this path. A stream reset does
 	// not identify whether dialing failed or a connected target reset.
 	if path == "stream" {

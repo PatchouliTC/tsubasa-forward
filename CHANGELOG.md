@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.1 — Tsubasa 310.34
+
+- Update Tsubasa from `v1.310.29` to `v1.310.34` for stream processing improvements. Wire 2 and the v0.4.0 configuration remain unchanged. Existing 310-series hubs do not need a simultaneous upgrade.
+
 ## v0.4.0 — Named session groups
 
 - Run multiple independent Tsubasa sessions in one process. Bind TCP and UDP forwards by name, with separate credentials, optional Packet stacks, diagnostics and limits.

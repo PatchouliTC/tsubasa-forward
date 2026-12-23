@@ -1,4 +1,4 @@
-# Forward v0.4.0 / Tsubasa 310.29 / wire 2. Not for 300/301 servers.
+# Forward / Tsubasa 310.34 / wire 2. Not for 300/301 servers.
 # See ../DEPLOYMENT.md. Set TSUBASA_PASSWORD to the matching peer password.
 # Server peers.toml: ips = ["10.77.0.3"]. Replace hub.example before use.
 [[session]]

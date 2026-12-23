@@ -1,4 +1,4 @@
-# Forward v0.4.0 multi-session example, not accepted by v0.3.0.
+# Forward multi-session example, not accepted by v0.3.0.
 # Save as ./config.toml or select an explicit path with -config.
 # Both example hubs support streams and use obfs. Replace hosts and targets.
 

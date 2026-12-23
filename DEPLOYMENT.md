@@ -2,7 +2,7 @@
 
 [Full client configuration reference](examples/full-config.toml)
 
-This Linux walkthrough uses Tsubasa **310.29** (`v1.310.29`, wire protocol 2) and the independent `tsubasa-forward` client. The example forwards to services on the server's own tunnel address. It does not route the client's whole network, enable NAT or allow traffic between peers.
+This Linux walkthrough uses Tsubasa **310.34** (`v1.310.34`, wire protocol 2) and the independent `tsubasa-forward` client. The example forwards to services on the server's own tunnel address. It does not route the client's whole network, enable NAT or allow traffic between peers.
 
 ```text
 Client application       tsubasa-forward       tsubasa-tun              Service on hub
@@ -17,7 +17,7 @@ Client application       tsubasa-forward       tsubasa-tun              Service 
 
 When upgrading from 0.2.x or 0.3.x, follow the [client migration guide](README.md#migrating-from-v030). The new client rejects `failover` and `cc-compete`. Back up the old configuration and keep a matching wire 1 client/server pair available for rollback.
 
-Use [Tsubasa 310.29](https://github.com/AFK-in-RL/tsubasa/releases/tag/v310.29) with [Forward v0.4.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.0). The [v0.3.0 release guide](https://github.com/PatchouliTC/tsubasa-forward/blob/v0.3.0/DEPLOYMENT.md) uses a different client schema. Verify each archive against its publisher's checksums and confirm both binaries report wire protocol 2 with `-version`. For a 300/301 server, use [the legacy v0.2.1 Wire 1 guide](https://github.com/PatchouliTC/tsubasa-forward/blob/v0.2.1/DEPLOYMENT.md) instead. With Go 1.27.3 or later, the server can also be installed using `go install github.com/AFK-in-RL/tsubasa/cmd/tsubasa-tun@v1.310.29`; build the client with `go build -o tsubasa-forward ./cmd/tsubasa-forward` from this repository.
+Use [Tsubasa 310.34](https://github.com/AFK-in-RL/tsubasa/releases/tag/v310.34) with [Forward v0.4.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.1). The [v0.3.0 release guide](https://github.com/PatchouliTC/tsubasa-forward/blob/v0.3.0/DEPLOYMENT.md) uses a different client schema. Verify each archive against its publisher's checksums and confirm both binaries report wire protocol 2 with `-version`. For a 300/301 server, use [the legacy v0.2.1 Wire 1 guide](https://github.com/PatchouliTC/tsubasa-forward/blob/v0.2.1/DEPLOYMENT.md) instead. With Go 1.27.3 or later, the server can also be installed using `go install github.com/AFK-in-RL/tsubasa/cmd/tsubasa-tun@v1.310.34`; build the client with `go build -o tsubasa-forward ./cmd/tsubasa-forward` from this repository.
 
 - Use a tunnel subnet that does not overlap your LAN or other VPNs. `10.77.0.1/24` belongs to the **server**. Assign `10.77.0.3/24` to this **client**. Each concurrently active client needs a different address and password. Mappings within one named session share that identity. For [multiple hubs](examples/groups.toml), set each password variable separately. Never let concurrent clients claim the same inner IP on a shared hub, even through different DNS names or ports.
 - `hub.example:15300` stands for the server's reachable **outer** hostname or IP and UDP port. The client does not register its public IP. Allow this UDP port from authorized networks in the host and provider firewalls. Do not expose application ports publicly for this walkthrough.

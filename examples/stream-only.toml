@@ -1,4 +1,4 @@
-# Forward v0.4.0 / Tsubasa 310.29 / wire 2. Not for 300/301 servers.
+# Forward / Tsubasa 310.34 / wire 2. Not for 300/301 servers.
 # The server in ../DEPLOYMENT.md must enable streams and obfs, and provide
 # a peer with ips = "none" and a unique password. Set TSUBASA_PASSWORD.
 # No tun-addr, no Packet fallback. Replace the server and example targets.

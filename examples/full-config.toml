@@ -1,11 +1,11 @@
-# tsubasa-forward v0.4.0 — full reference for wire 2 (not 300/301 servers).
+# tsubasa-forward — full reference for wire 2 (not 300/301 servers).
 # Migrating: remove failover and cc-compete. Failover is now automatic;
 # Both removed keys are rejected. For ips = "none" use stream-only.toml instead.
 #
-# Client baseline: Tsubasa 310.29 (github.com/AFK-in-RL/tsubasa v1.310.29).
+# Client baseline: Tsubasa 310.34 (github.com/AFK-in-RL/tsubasa v1.310.34).
 # Wire protocol: 2. This is the local library version, NOT the server release.
 # tsubasa-forward has its own version. Run `tsubasa-forward -version` to see both.
-# Reference: https://github.com/AFK-in-RL/tsubasa/tree/v310.29
+# Reference: https://github.com/AFK-in-RL/tsubasa/tree/v310.34
 #
 # 1. Copy this example to client.toml. Do not edit the tracked copy with secrets.
 # 2. Replace the server, tunnel address and targets. Delete unused mappings.

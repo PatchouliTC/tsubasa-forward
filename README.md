@@ -2,12 +2,14 @@
 
 [简体中文](README.zh-CN.md)
 
-> **v0.4.0 — Configuration migration.** The client configuration has changed. Back up your v0.3.0 binary and configuration together. Start with [the new examples](examples/groups.toml) and run `-check` before switching.
+> **Upgrading from v0.3.0.** The client configuration has changed. Back up your v0.3.0 binary and configuration together. Start with [the new examples](examples/groups.toml) and run `-check` before switching.
+
+Forward v0.4.1 bundles Tsubasa `v1.310.34`. It accepts v0.4.0 configurations and connects to existing 310-series hubs over Wire 2.
 
 | Server | Forward download | Wire protocol |
 | --- | --- | --- |
-| Tsubasa 310.29 | [v0.4.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.0) · Stable | 2 |
-| Tsubasa 310.29 | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) · Previous release | 2 |
+| Tsubasa 310.x | [v0.4.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.1) · Stable | 2 |
+| Tsubasa 310.x | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) · Previous configuration format | 2 |
 | Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · Legacy (no longer maintained) | 1 |
 
 Check both binaries with `-version` before upgrading. Packet fallback cannot bridge different wire versions.
@@ -152,7 +154,7 @@ It separates `client_reset`, `target_reset`, `socket_reset` (side unknown),
 `stream_unavailable`, `session_interrupted`, `stream_reset`, `open_error`
 and `io_error`. A client cancellation still counts. A stream reset alone does
 not prove that a target reset its socket. Stream close/reset classification is
-best effort because Tsubasa 310.29 does not export those error types.
+best effort because the relay API does not export those error types.
 Shutdown, admission rejections and UDP counters remain separate from TCP failures.
 
 Process statistics include `goroutines`, cumulative `gc_cycles` and
@@ -160,7 +162,7 @@ Process statistics include `goroutines`, cumulative `gc_cycles` and
 
 ## Releases
 
-Download the archive for your OS and CPU from [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases). The v0.4.0 archive contains the executable, six examples, the deployment guide, both READMEs and license notices. Download `SHA256SUMS` alongside the archive. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS` before extracting it.
+Download the archive for your OS and CPU from [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases). The v0.4.1 archive contains the executable, six examples, the deployment guide, both READMEs and license notices. Download `SHA256SUMS` alongside the archive. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS` before extracting it.
 
 For maintainers: pushing a version tag such as `v0.1.0` runs CI and publishes Linux, Windows and macOS builds for amd64 and arm64. Tags such as `v0.1.0-rc.1` publish a prerelease. Branch pushes and pull requests only run checks. To build archives locally without publishing, run `bash scripts/package.sh v0.1.0` on Linux with an empty `dist/` directory. The tag sets the client version, not the Tsubasa library version.
 

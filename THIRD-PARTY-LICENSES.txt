@@ -1,5 +1,5 @@
 
-==== github.com/AFK-in-RL/tsubasa v1.310.29 ====
+==== github.com/AFK-in-RL/tsubasa v1.310.34 ====
 
 LICENSE
 # PolyForm Noncommercial License 1.0.0

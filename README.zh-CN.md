@@ -2,12 +2,14 @@
 
 [English](README.md)
 
-> **v0.4.0 升级提示：** 客户端配置格式已变更。请一起备份 v0.3.0 程序和配置，参考[新版示例](examples/groups.toml)迁移，执行 `-check` 后再切换。
+> **从 v0.3.0 升级：** 客户端配置格式已变更。请一起备份 v0.3.0 程序和配置，参考[新版示例](examples/groups.toml)迁移，执行 `-check` 后再切换。
+
+Forward v0.4.1 内置 Tsubasa `v1.310.34`，沿用 v0.4.0 配置和 Wire 2，无需同步升级 310 系列服务端。
 
 | 服务端版本 | Forward 下载 | 握手协议 |
 | --- | --- | --- |
-| Tsubasa 310.29 | [v0.4.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.0) · 正式版 | Wire v2 |
-| Tsubasa 310.29 | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) · 上一版本 | Wire v2 |
+| Tsubasa 310.x | [v0.4.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.1) · 正式版 | Wire v2 |
+| Tsubasa 310.x | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) · 旧配置格式 | Wire v2 |
 | Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · 旧版本（不再维护） | Wire v1 |
 
 升级前请在两端执行 `-version` 核对协议版本，Packet 自动回退不能跨协议代际。
@@ -48,7 +50,7 @@ TCP 的 `connection_error` 保留原始 `error`，并新增 `reason`。累计 `f
 - `client_reset`、`target_reset`、`socket_reset`：本地应用侧、目标侧或方向无法确定的连接重置/断管。
 - `connect_timeout`、`idle_timeout`、`io_timeout`：建连、空闲或读写超时。
 - `connection_refused`、`stream_unavailable`：明确的连接拒绝或缺少流能力。
-- `session_interrupted`、`stream_reset`：流连接关闭或单流重置。上游 310.29 未公开对应错误类型，按已知错误识别；无法仅靠流重置判断目标拒绝或复位。
+- `session_interrupted`、`stream_reset`：流连接关闭或单流重置。上游 relay API 未公开对应错误类型，按已知错误识别；无法仅靠流重置判断目标拒绝或复位。
 - `open_error`、`io_error`：未归类的打开失败或传输错误。
 
 进程统计中的 `goroutines` 为当前协程数，`gc_cycles` 为累计 GC 周期数，`heap_objects_bytes` 为 Go 堆对象占用，不等于 RSS。
@@ -102,7 +104,7 @@ Linux 下可向运行中的进程发送 `SIGHUP`。解析校验、绑定新端�
 
 ## 发布与下载
 
-在 [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases) 选择对应系统和架构的压缩包，同时下载 `SHA256SUMS`。Linux 下可在同一目录运行 `sha256sum --ignore-missing -c SHA256SUMS` 校验后再解压。v0.4.0 包内含可执行程序、六份配置示例、部署指南、双语文档和许可声明。
+在 [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases) 选择对应系统和架构的压缩包，同时下载 `SHA256SUMS`。Linux 下可在同一目录运行 `sha256sum --ignore-missing -c SHA256SUMS` 校验后再解压。v0.4.1 包内含可执行程序、六份配置示例、部署指南、双语文档和许可声明。
 
 维护者推送 `v0.1.0` 形式的标签后，CI 通过才会发布 Linux、Windows 和 macOS 的 amd64、arm64 构建。`v0.1.0-rc.1` 形式的标签会标记为预发布。普通分支推送及 PR 只执行检查。要在 Linux 本地试打包，请确保 `dist/` 为空，执行 `bash scripts/package.sh v0.1.0`，不会发布到 GitHub。标签只指定客户端版本，不改变 Tsubasa 库版本。
 

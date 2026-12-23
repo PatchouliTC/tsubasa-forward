@@ -3,7 +3,7 @@ module github.com/PatchouliTC/tsubasa-forward
 go 1.27.3
 
 require (
-	github.com/AFK-in-RL/tsubasa v1.310.29
+	github.com/AFK-in-RL/tsubasa v1.310.34
 	github.com/pelletier/go-toml/v2 v2.4.3
 	github.com/sagernet/gvisor v0.0.0-20250811.0-sing-box-mod.1
 )
