@@ -66,15 +66,16 @@ func (unavailableStream) OpenStream(string) (net.Conn, error) { return nil, rela
 func TestFailureAccounting(t *testing.T) {
 	var buf bytes.Buffer
 	log := &eventLog{current: sink{logger: slog.New(slog.NewJSONHandler(&buf, nil))}}
-	m := newManager(t.Context(), routes{stream: unavailableStream{}}, log)
+	m := testManager(t.Context(), routes{stream: unavailableStream{}}, log)
 	defer m.shutdown()
-	f := mapping{name: "test", mode: "stream"}
+	f := mapping{name: "test", mode: "stream", group: m.registry.groups["test"]}
 	for i := 1; i <= 2; i++ {
 		a, b := net.Pipe()
 		m.counts.active++
+		f.group.activeTCP++
 		m.perName[f.name]++
 		m.wg.Add(1)
-		m.forward(f, int64(i), a)
+		m.forward(f, int64(i), a, f.group.live.Load().routes)
 		b.Close()
 	}
 	m.stats()

@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-
 	"net"
 	"net/netip"
 	"sync"
@@ -24,20 +23,20 @@ type packetSettings struct {
 func (o options) packetSettings() (p packetSettings, err error) {
 	p.mtu = uint32(o.innerMTU)
 	if o.mode != "auto" && o.mode != "stream" && o.mode != "packet" {
-		return p, errors.New("-mode must be auto, stream, or packet")
+		return p, errors.New("TCP mode must be auto, stream, or packet")
 	}
 	if o.dialTimeout <= 0 {
-		return p, errors.New("-packet-timeout must be positive")
+		return p, errors.New("session.packet.timeout must be positive")
 	}
 	if o.dns != "" {
 		p.dns, err = netip.ParseAddr(o.dns)
 		if err != nil || !p.dns.Is4() || !p.dns.IsGlobalUnicast() {
-			return p, errors.New("-packet-dns must be a unicast IPv4 address")
+			return p, errors.New("session.packet.dns must be a unicast IPv4 address")
 		}
 	}
 	if o.tunAddr == "" {
 		if o.mode == "packet" || o.dns != "" {
-			return p, errors.New("Packet requires a unique -tun-addr")
+			return p, errors.New("Packet requires a unique session.packet.tun-addr")
 		}
 		return p, nil
 	}
@@ -47,7 +46,7 @@ func (o options) packetSettings() (p packetSettings, err error) {
 	}
 	p.v4, p.v6 = a.Addr(), b.Addr()
 	if !p.v4.Is4() || !p.v4.IsGlobalUnicast() || p.v6.IsValid() && (!p.v6.IsGlobalUnicast() || p.v6.Is4In6()) {
-		return p, errors.New("-tun-addr needs usable IPv4 CIDR and optional IPv6 CIDR")
+		return p, errors.New("session.packet.tun-addr needs usable IPv4 CIDR and optional IPv6 CIDR")
 	}
 	if o.mode == "stream" {
 		return p, nil
@@ -55,10 +54,10 @@ func (o options) packetSettings() (p packetSettings, err error) {
 	host, _, _ := net.SplitHostPort(o.target)
 	ip, e := netip.ParseAddr(host)
 	if e != nil && !p.dns.IsValid() {
-		return p, errors.New("domain target in Packet mode requires -packet-dns (IPv4, A records)")
+		return p, errors.New("domain target in Packet mode requires session.packet.dns (IPv4, A records)")
 	}
 	if e == nil && ip.Unmap().Is6() && !p.v6.IsValid() {
-		return p, errors.New("IPv6 Packet target requires IPv6 in -tun-addr")
+		return p, errors.New("IPv6 Packet target requires IPv6 in session.packet.tun-addr")
 	}
 	return p, nil
 }
@@ -90,15 +89,16 @@ func (r routes) open(ctx context.Context, target string) (net.Conn, string, erro
 // One dormant PacketIO per relay.Client. The first fallback starts gVisor;
 // established packet flows keep running when new connections use streams again.
 type packetPort struct {
-	events *eventLog
-	ctx    context.Context
-	cancel context.CancelFunc
-	cfg    packetSettings
-	q      chan []byte
-	once   sync.Once
-	ns     atomic.Pointer[Originator]
-	err    error
-	wg     sync.WaitGroup
+	session string
+	events  *eventLog
+	ctx     context.Context
+	cancel  context.CancelFunc
+	cfg     packetSettings
+	q       chan []byte
+	once    sync.Once
+	ns      atomic.Pointer[Originator]
+	err     error
+	wg      sync.WaitGroup
 }
 
 func newPacketPort(parent context.Context, cfg packetSettings) *packetPort {
@@ -129,7 +129,7 @@ func (p *packetPort) Close() error {
 }
 func (p *packetPort) start() {
 	if !p.cfg.v4.IsValid() {
-		p.err = errors.New("Stream unavailable; configure a unique -tun-addr for Packet fallback")
+		p.err = errors.New("Stream unavailable; configure a unique session.packet.tun-addr for Packet fallback")
 		return
 	}
 	n, err := NewOriginator(p.cfg.mtu, p.cfg.v4, p.cfg.dns, func(b []byte) error {
@@ -155,7 +155,7 @@ func (p *packetPort) start() {
 	p.wg.Add(1)
 	go func() { defer p.wg.Done(); n.Run(p.ctx) }()
 	if p.events != nil {
-		p.events.info("Packet stack active", "family", "ip")
+		p.events.info("Packet stack active", "session", p.session, "family", "ip")
 	}
 }
 func (p *packetPort) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {

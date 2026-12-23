@@ -3,7 +3,6 @@ package main
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"log/slog"
@@ -20,21 +19,14 @@ type logOptions struct {
 	interval            time.Duration
 }
 
-func (l *logOptions) flags(fs *flag.FlagSet) {
-	fs.StringVar(&l.level, "log-level", "info", "debug, info, warn, error")
-	fs.StringVar(&l.format, "log-format", "text", "text or json")
-	fs.StringVar(&l.file, "log-file", "", "append to a private regular file (default stderr)")
-	fs.BoolVar(&l.connections, "log-connections", false, "log accepted and completed connections at info level")
-	fs.DurationVar(&l.interval, "stats-interval", 0, "application counters, 0 off, minimum 1s")
-}
 func (l logOptions) validate() error {
 	switch l.level {
 	case "debug", "info", "warn", "error":
 	default:
-		return errors.New("log-level must be debug, info, warn or error")
+		return errors.New("logging.level must be debug, info, warn or error")
 	}
 	if l.format != "text" && l.format != "json" {
-		return errors.New("log-format must be text or json")
+		return errors.New("logging.format must be text or json")
 	}
 	if l.interval != 0 && l.interval < time.Second {
 		return errors.New("stats-interval must be 0 or at least 1s")
@@ -62,7 +54,7 @@ func prepareSink(o options) (sink, error) {
 	}
 	if o.file != "" {
 		if st, e := os.Lstat(o.file); e == nil && !st.Mode().IsRegular() {
-			return s, errors.New("log-file must be a regular file, not a symlink or device")
+			return s, errors.New("logging.file must be a regular file, not a symlink or device")
 		}
 		f, e := os.OpenFile(o.file, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 		if e != nil {
@@ -71,11 +63,11 @@ func prepareSink(o options) (sink, error) {
 		st, e := f.Stat()
 		if e != nil || !st.Mode().IsRegular() || runtime.GOOS != "windows" && st.Mode().Perm()&0077 != 0 {
 			f.Close()
-			return s, errors.New("log-file must be private (chmod 600)")
+			return s, errors.New("logging.file must be private (chmod 600)")
 		}
 		if cfg, err := os.Stat(o.configPath); err == nil && os.SameFile(st, cfg) {
 			f.Close()
-			return s, errors.New("log-file cannot be the config file")
+			return s, errors.New("logging.file cannot be the config file")
 		}
 		s.file = f
 		out = f
@@ -88,8 +80,8 @@ func prepareSink(o options) (sink, error) {
 		h = slog.NewJSONHandler(out, opt)
 	}
 	s.logger = slog.New(h)
-	s.connections = o.connections || o.verbose || level == slog.LevelDebug
-	s.verbose = o.verbose || level == slog.LevelDebug
+	s.connections = o.connections || level == slog.LevelDebug
+	s.verbose = level == slog.LevelDebug
 	return s, nil
 }
 
@@ -122,5 +114,9 @@ func (l *eventLog) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 func (l *eventLog) ready(m mapping) {
-	l.info(fmt.Sprintf("ready: %s", m.name), "network", m.network, "listen", m.listen, "mode", m.mode, "limit", m.limit)
+	if m.group.live.Load() == nil {
+		l.info("listener_reserved", "session", m.group.name, "mapping", m.name, "listen", m.listen, "network", m.network)
+		return
+	}
+	l.info(fmt.Sprintf("ready: %s", m.name), "session", m.group.name, "network", m.network, "listen", m.listen, "mode", m.mode, "limit", m.limit)
 }

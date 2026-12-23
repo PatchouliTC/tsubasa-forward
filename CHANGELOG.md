@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.4.0 — Named session groups
+
+- Run multiple independent Tsubasa sessions in one process. Bind TCP and UDP forwards by name, with separate credentials, optional Packet stacks, diagnostics and limits.
+- Keep spare sessions connected with zero mappings. At least one forward and one required group are needed overall. Optional groups retry independently and never redirect traffic.
+- On Linux, reassign mappings to started groups with `SIGHUP`. Existing TCP connections stay on the original route; affected UDP flows retire. Changing group membership or identity requires a restart.
+- **Breaking change from v0.3.0:** Back up the old binary and configuration together. Use `[[session]]` and `[[forward]]`, select credentials explicitly and move forwarding flags into TOML. Run `-check` before switching. See [migration steps](README.md#migrating-from-v030) and [the two-group example](examples/groups.toml).
+- Requires Tsubasa 310.29 (Wire 2). Wire 1 / v0.2.1 is legacy and no longer maintained.
+- Runtime validation focused on Linux amd64 with UDP transport. Other targets are cross-built. Multi-session FakeTCP and high-PPS UDP were not separately qualified.
+
+## v0.4.0-rc.1 — Named session groups (pre-release)
+
+- Run independent Tsubasa clients in one process. Bind TCP and UDP mappings explicitly to named sessions, with per-session credentials, defaults, Packet stacks and diagnostics.
+- Required groups gate startup. Optional groups retry in the background without redirecting traffic. Process, group and mapping limits apply together.
+- SIGHUP can reassign mappings to started groups. Existing TCP stays on its original route; affected UDP flows retire. Changing group membership or identity requires a restart.
+- **Breaking:** Replace old client files and forwarding flags with `[[session]]` and `[[forward]]` TOML. Both protocols use `mode` and `idle-timeout`. Default path: `./config.toml`. See [migration steps](README.md#migrating-from-v030) and [the new example](examples/groups.toml).
+- Tsubasa 310.29 (Wire 2) is unchanged. Wire 1 / v0.2.1 is a legacy release, no longer maintained.
+
 ## v0.3.0 — wire 2
 
 - Target Tsubasa 310.29. Both endpoints must speak wire 2. Keep v0.2.1 for 300/301 servers.
@@ -7,7 +24,7 @@
 - Surface incompatible handshakes and report relay rates and per-path measurements alongside interval statistics.
 - Warn about obsolete `failover` and `cc-compete=false`; reject `cc-compete=true`.
 
-## v0.2.1
+## v0.2.1 — legacy (Wire 1)
 
 - Stay on wire protocol 1 with Tsubasa 301.01 (`v1.301.1`). Use this line with 300/301 servers, not 310 (wire 2).
 - Include upstream stream cleanup after loss, packet FEC improvements and the four-slot frame parser for received and rebuilt packets.

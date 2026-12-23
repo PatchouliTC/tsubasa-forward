@@ -13,14 +13,14 @@ import (
 
 func TestReloadRules(t *testing.T) {
 	p := cfgPath(t, multi)
-	o, err := parseArgs("-config", p, "-max-conns", "17")
+	o, err := parseArgs("-config", p)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, x := range []struct {
 		text string
 		ok   bool
-	}{{multi + "[wire]\npaths=2", false}, {multi + "[logging]\nreport=10s", false}, {multi + "[logging]\nlog-level=bogus", false}, {multi + "[logging]\nstats-interval=2ms", false}, {multi + "[logging]\nlog-format=json\nlog-connections=true", true}} {
+	}{{multi + "[defaults.wire]\npaths=2", false}, {multi + "[defaults]\nreport=\"10s\"", false}, {multi + "[logging]\nlevel=\"bogus\"", false}, {multi + "[logging]\nstats-interval=\"2ms\"", false}, {multi + "[logging]\nformat=\"json\"\nconnections=true", true}} {
 		if err := os.WriteFile(p, []byte(x.text), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +70,7 @@ func TestLogSwap(t *testing.T) {
 func TestApplyFailedRetainsListener(t *testing.T) {
 	l := &eventLog{}
 	defer l.swap(sink{})
-	m := newManager(t.Context(), routes{}, l)
+	m := testManager(t.Context(), routes{}, l)
 	defer m.shutdown()
 	o := options{logOptions: logOptions{level: "warn", format: "text"}, max: 3, maps: []mapping{{name: "old", listen: "127.0.0.1:0", limit: 2}}}
 	if e := m.apply(o); e != nil {

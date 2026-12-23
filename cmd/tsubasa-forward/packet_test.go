@@ -43,7 +43,7 @@ func TestPacketOptions(t *testing.T) {
 		ok                       bool
 	}{
 		{"auto", "", "", "x:1", true}, {"packet", "", "", "x:1", false}, {"auto", "10.77.0.3/24", "", "x:1", false}, {"auto", "10.77.0.3/24", "10.77.0.1", "x:1", true}, {"packet", "127.0.0.1/8", "", "10.0.0.1:1", false}, {"auto", "10.77.0.3/24", "", "[fd09::2]:22", false}, {"auto", "10.77.0.3/24,fd09::3/64", "", "[fd09::2]:22", true}, {"direct", "", "", "x:1", false}} {
-		_, err := parseArgs("-server", "hub.test:15300", "-mode", tc.mode, "-tun-addr", tc.inner, "-packet-dns", tc.dns, "-target", tc.target)
+		_, err := (options{mode: tc.mode, tunAddr: tc.inner, dns: tc.dns, target: tc.target, dialTimeout: time.Second}).packetSettings()
 		if (err == nil) != tc.ok {
 			t.Errorf("%+v: %v", tc, err)
 		}

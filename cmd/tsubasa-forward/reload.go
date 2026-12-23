@@ -3,10 +3,7 @@ package main
 
 import (
 	"context"
-	"errors"
-	"flag"
 	"fmt"
-	"io"
 	"maps"
 	"net"
 	"os"
@@ -23,26 +20,25 @@ type listenerState struct {
 }
 type totals struct{ active, accepted, rejected, streams, packets, fallback, failed, completed, up, down int64 }
 type manager struct {
-	udp     udpManager
-	ctx     context.Context
-	cancel  context.CancelFunc
-	routes  routes
-	link    *linkSampler // sampled by the control loop only
-	log     *eventLog
-	mu      sync.Mutex // admissions, listener generation and counts are updated together
-	ports   map[string]*listenerState
-	perName map[string]int
-	max     int
-	counts  totals
-	reasons map[string]int64 // TCP failures; protected by mu
-	wg      sync.WaitGroup
-	failed  chan error
+	udp      udpManager
+	ctx      context.Context
+	cancel   context.CancelFunc
+	registry *sessionRegistry
+	log      *eventLog
+	mu       sync.Mutex // admissions, listener generation and counts are updated together
+	ports    map[string]*listenerState
+	perName  map[string]int
+	max      int
+	counts   totals
+	reasons  map[string]int64 // TCP failures; protected by mu
+	wg       sync.WaitGroup
+	failed   chan error
 }
 
-func newManager(parent context.Context, r routes, l *eventLog) *manager {
+func newManager(parent context.Context, r *sessionRegistry, l *eventLog) *manager {
 	ctx, cancel := context.WithCancel(parent)
 	return &manager{
-		ctx: ctx, cancel: cancel, routes: r, log: l,
+		ctx: ctx, cancel: cancel, registry: r, log: l,
 		ports: map[string]*listenerState{}, perName: map[string]int{},
 		reasons: make(map[string]int64), failed: make(chan error, 1),
 	}
@@ -73,68 +69,27 @@ func (m *manager) stats() {
 		"heap_objects_bytes", samples[1].Value.Uint64())
 }
 
-// Called by the control loop only. No live rule changes until every bind succeeds.
-func (m *manager) apply(o options) error {
-	pending := map[string]*listenerState{}
-	var add []mapping
-	m.mu.Lock()
-	for _, f := range o.maps {
-		if f.network == "udp" {
-			continue
-		}
-		if l := m.ports[f.listen]; l != nil {
-			pending[f.listen] = l
-		} else {
-			add = append(add, f)
-		}
+// The listener lock protects all three counters. The captured rule and client
+// remain the owner for the lifetime of this connection, including after reload.
+func (m *manager) admitTCP(f mapping) (*sessionClient, string) {
+	g := f.group
+	c := g.live.Load()
+	reason := ""
+	if c == nil {
+		reason = "session_unavailable"
+	} else if m.counts.active >= int64(m.max) || g.activeTCP >= f.groupLimit || m.perName[f.name] >= f.limit {
+		reason = "limit"
 	}
-	m.mu.Unlock()
-	ls, err := bindAll(add)
-	if err != nil {
-		return err
+	if reason != "" {
+		m.counts.rejected++
+		g.rejectedTCP++
+		return nil, reason
 	}
-	plan, err := m.prepareUDP(o)
-	if err != nil {
-		for _, l := range ls {
-			l.Close()
-		}
-		return err
-	}
-	next, err := prepareSink(o)
-	if err != nil {
-		plan.rollback()
-		for _, l := range ls {
-			l.Close()
-		}
-		return err
-	}
-	for i, f := range add {
-		pending[f.listen] = &listenerState{ls[i], f}
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.log.swap(next)
-	m.max = o.max
-	m.commitUDP(plan, o.maxFlows)
-	for _, f := range o.maps {
-		if f.network != "udp" {
-			pending[f.listen].rule = f
-		}
-	}
-	for k, l := range m.ports {
-		if pending[k] == nil {
-			l.Close()
-		}
-	}
-	m.ports = pending
-	for _, f := range add {
-		m.wg.Add(1)
-		go m.accept(pending[f.listen], f.listen)
-	}
-	for _, f := range o.maps {
-		m.log.ready(f)
-	}
-	return nil
+	m.counts.active++
+	m.counts.accepted++
+	m.perName[f.name]++
+	g.activeTCP++
+	return c, ""
 }
 func (m *manager) accept(l *listenerState, key string) {
 	defer m.wg.Done()
@@ -157,27 +112,25 @@ func (m *manager) accept(l *listenerState, key string) {
 			return
 		}
 		f := l.rule
-		if m.counts.active >= int64(m.max) || m.perName[f.name] >= f.limit {
-			m.counts.rejected++
+		client, reason := m.admitTCP(f)
+		if client == nil {
 			m.mu.Unlock()
 			a.Close()
-			m.log.warn("limit", "mapping", f.name)
+			if reason == "limit" {
+				m.log.warn(reason, "session", f.group.name, "mapping", f.name)
+			}
 			continue
 		}
-		m.counts.active++
-		m.counts.accepted++
 		id := m.counts.accepted
-		m.perName[f.name]++
 		m.wg.Add(1)
 		m.mu.Unlock()
-		go m.forward(f, id, a)
+		go m.forward(f, id, a, client.routes)
 	}
 }
-func (m *manager) forward(f mapping, id int64, a net.Conn) {
+func (m *manager) forward(f mapping, id int64, a net.Conn, r routes) {
 	defer m.wg.Done()
 	defer a.Close()
 	start := time.Now()
-	r := m.routes
 	r.mode = f.mode
 	b, path, err := r.open(m.ctx, f.target)
 	var up, down int64
@@ -193,7 +146,7 @@ func (m *manager) forward(f mapping, id int64, a net.Conn) {
 			}
 		}
 		m.mu.Unlock()
-		m.log.info("accepted", "mapping", f.name, "id", id, "path", path)
+		m.log.info("accepted", "session", f.group.name, "mapping", f.name, "id", id, "path", path)
 		up, down, err = bridge(m.ctx, a, b, f.idle)
 	}
 	var reason string
@@ -202,6 +155,7 @@ func (m *manager) forward(f mapping, id int64, a net.Conn) {
 	}
 	m.mu.Lock()
 	m.counts.active--
+	f.group.activeTCP--
 	m.perName[f.name]--
 	if m.perName[f.name] == 0 {
 		delete(m.perName, f.name)
@@ -216,7 +170,7 @@ func (m *manager) forward(f mapping, id int64, a net.Conn) {
 		m.counts.completed++
 	}
 	m.mu.Unlock()
-	fields := []any{"mapping", f.name, "id", id, "route", path, "up_bytes", up, "down_bytes", down, "elapsed_ms", time.Since(start).Milliseconds()}
+	fields := []any{"session", f.group.name, "mapping", f.name, "id", id, "route", path, "up_bytes", up, "down_bytes", down, "elapsed_ms", time.Since(start).Milliseconds()}
 	if failed {
 		m.log.warn("connection_error", append(fields, "reason", reason, "error", err.Error())...)
 	} else {
@@ -241,46 +195,63 @@ func supports(o options, streams, datagrams bool) error {
 	return nil
 }
 func sessionChanged(a, b options) bool {
-	return a.server != b.server || a.password != b.password || a.paths != b.paths || a.obfs != b.obfs || a.rate != b.rate || a.tunAddr != b.tunAddr || a.dns != b.dns || a.dialTimeout != b.dialTimeout || a.startup != b.startup || !reflect.DeepEqual(a.wireOptions, b.wireOptions)
+	return a.sessionName != b.sessionName || a.passwordEnv != b.passwordEnv || a.server != b.server || a.password != b.password || a.paths != b.paths || a.obfs != b.obfs || a.rate != b.rate || a.tunAddr != b.tunAddr || a.dns != b.dns || a.dialTimeout != b.dialTimeout || a.startup != b.startup || !reflect.DeepEqual(a.wireOptions, b.wireOptions)
 }
-func reread(o options) (options, error) {
-	if o.configPath == "" {
-		return options{}, errors.New("no -config supplied")
+func (m *manager) reload(old *configPlan) (*configPlan, error) {
+	next, err := loadPlan(old.configPath, false)
+	if err != nil {
+		return old, err
 	}
-	fs := flag.NewFlagSet("reload", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	n, e := parseOptions(fs, o.args)
-	if e != nil {
-		return options{}, e
+	if err = old.replacement(next); err != nil {
+		return old, err
 	}
-	if sessionChanged(o, n) {
-		return options{}, errors.New("session, wire, report or packet settings changed; restart required")
+	pending, err := m.prepare(m.registry.listeners(next))
+	if err != nil {
+		return old, err
 	}
-	return n, nil
+	defer pending.rollback()
+	if err = m.install(next, pending); err != nil {
+		return old, err
+	}
+	return next, nil
 }
-func (m *manager) loop(o options, signals <-chan os.Signal, available, datagrams func() bool) error {
-	defer m.shutdown()
-	if err := supports(o, available(), datagrams()); err != nil {
-		return err
-	}
 
-	if err := m.apply(o); err != nil {
-		return err
+func (m *manager) sessionStats(now time.Time, emit bool) {
+	for _, g := range m.registry.groups {
+		live := g.live.Load()
+		if emit {
+			m.mu.Lock()
+			tcp, udp, rejected, dropped := g.activeTCP, g.activeUDP, g.rejectedTCP, g.rejectedUDP
+			m.mu.Unlock()
+			state := "unavailable"
+			if live != nil {
+				state = "started"
+			}
+			m.log.info("session_stats", "session", g.name, "state", state, "required", g.required, "active_tcp", tcp, "active_udp", udp, "rejected_tcp", rejected, "rejected_udp", dropped)
+		}
+		if live != nil {
+			fields := live.link.sample(now)
+			if emit {
+				m.log.info("link_stats", append([]any{"session", g.name}, fields...)...)
+			}
+		}
 	}
+}
 
+func (m *manager) loop(p *configPlan, signals <-chan os.Signal) error {
 	var tick *time.Ticker
 	var ch <-chan time.Time
-	reset := func() {
+	reset := func(interval time.Duration) {
 		if tick != nil {
 			tick.Stop()
 		}
 		ch = nil
-		if o.interval > 0 {
-			tick = time.NewTicker(o.interval)
+		if interval > 0 {
+			tick = time.NewTicker(interval)
 			ch = tick.C
 		}
 	}
-	reset()
+	reset(p.logging.interval)
 	defer func() {
 		if tick != nil {
 			tick.Stop()
@@ -294,28 +265,23 @@ func (m *manager) loop(o options, signals <-chan os.Signal, available, datagrams
 			return err
 		case <-ch:
 			m.stats()
-			if m.link != nil {
-				m.log.info("link_stats", m.link.sample(time.Now())...)
-			}
-		case <-signals:
-			n, e := reread(o)
-			if e == nil {
-				e = supports(n, available(), datagrams())
-			}
-			if e == nil {
-				e = m.apply(n)
-			}
-			if e != nil {
-				m.log.failure("reload_rejected", "error", e.Error())
+			m.sessionStats(time.Now(), true)
+		case _, ok := <-signals:
+			if !ok {
+				signals = nil
 				continue
 			}
-			if m.link != nil && n.interval != o.interval {
-				m.link.sample(time.Now())
+			next, err := m.reload(p)
+			if err != nil {
+				m.log.failure("reload_rejected", "error", err.Error())
+				continue
 			}
-			m.log.warnDeprecated(n)
-			o = n
-			reset()
-			m.log.info("reload_applied", "mappings", len(o.maps), "max_conns", o.max, "max_flows", o.maxFlows)
+			if interval := next.logging.interval; interval != p.logging.interval {
+				m.sessionStats(time.Now(), false)
+				reset(interval)
+			}
+			p = next
+			m.log.info("reload_applied", "sessions", len(p.groups), "mappings", len(p.rules), "max_conns", p.tcp, "max_flows", p.udp)
 		}
 	}
 }

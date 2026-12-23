@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
@@ -10,131 +11,86 @@ import (
 	"os"
 	"runtime"
 	"strings"
-	"time"
 
-	"github.com/AFK-in-RL/tsubasa/conf"
+	"github.com/pelletier/go-toml/v2"
 )
 
-func parseOptions(fs *flag.FlagSet, args []string) (options, error) {
-	var o options
-	o.args = append([]string(nil), args...)
-	o.logOptions.flags(fs)
-	o.wireOptions.flags(fs)
-	// Keep reading wire-v1 files for one migration cycle. These values never
-	// become session settings or cause a restart on reload.
-	var failover time.Duration
-	var compete bool
-	fs.DurationVar(&failover, "failover", 5*time.Second, "deprecated: 310 manages failover automatically")
-	fs.BoolVar(&compete, "cc-compete", false, "removed in 310; only false accepted for migration")
-	var path string
-	fs.Func("config", "explicit path to a grouped or flat TOML file (CLI flags override it)", func(v string) error {
-		if strings.TrimSpace(v) == "" {
-			return errors.New("empty path")
-		}
-		path = v
-		return nil
-	})
-	fs.BoolVar(&o.check, "check", false, "validate configuration offline and exit")
-	fs.BoolVar(&o.checkRuntime, "check-runtime", false, "resolve server and test local binds without connecting")
-	fs.BoolVar(&o.version, "version", false, "show version")
-	fs.StringVar(&o.network, "network", "tcp", "single listener: tcp or udp")
-	fs.StringVar(&o.udpMode, "udp-mode", "auto", "UDP: auto, datagram or packet")
-	fs.DurationVar(&o.udpIdle, "udp-idle-timeout", 60*time.Second, "UDP flow idle expiry")
-	fs.IntVar(&o.maxFlows, "max-flows", 128, "maximum active UDP flows across listeners")
-	fs.StringVar(&o.mode, "mode", "auto", "auto (prefer Stream), stream (strict), or packet (force tunnel TCP/IP)")
-	fs.StringVar(&o.tunAddr, "tun-addr", "", "unique inner IPv4 CIDR[,IPv6 CIDR] for Packet; no host TUN created")
-	fs.StringVar(&o.dns, "packet-dns", "", "tunnel IPv4 DNS resolver for Packet domain targets")
-	fs.DurationVar(&o.dialTimeout, "packet-timeout", 10*time.Second, "Packet DNS and TCP dial timeout")
-	fs.StringVar(&o.listen, "listen", "127.0.0.1:15302", "local loopback IP:port")
-	fs.StringVar(&o.server, "server", "", "tsubasa-tun server host:port")
-	fs.StringVar(&o.target, "target", "", "fixed target host:port")
-	fs.StringVar(&o.rate, "max-rate", "", "stream upload limit in bit/s, e.g. 40M")
-	fs.IntVar(&o.max, "max-conns", 128, "maximum active TCP connections")
-	fs.IntVar(&o.paths, "paths", 1, "UDP paths per session")
-	fs.DurationVar(&o.startup, "startup-timeout", 20*time.Second, "initial server resolution and handshake timeout")
-	fs.DurationVar(&o.idle, "idle-timeout", 5*time.Minute, "close both directions after inactivity (0 disables)")
-	fs.BoolVar(&o.obfs, "obfs", false, "match an existing server's obfs setting")
-	fs.BoolVar(&o.verbose, "v", false, "relay diagnostics and per-connection byte counts")
-
-	if err := fs.Parse(args); err != nil {
-		return options{}, err
-	}
-	if o.check && o.checkRuntime {
-		return options{}, errors.New("use either -check or -check-runtime, not both")
-	}
-	if o.version {
-		return o, nil
-	}
-	if fs.NArg() != 0 {
-		return options{}, errors.New("unexpected arguments; use -h")
-	}
-	o.configPath = path
-	if path != "" {
-		if err := loadConfig(fs, path, &o); err != nil {
-			return options{}, fmt.Errorf("config %s: %w", path, err)
-		}
-	}
-	if compete {
-		return options{}, errors.New("cc-compete=true is no longer supported by Tsubasa 310; remove cc-compete")
-	}
-	if failover <= 0 {
-		return options{}, errors.New("invalid legacy failover duration; remove failover for Tsubasa 310")
-	}
-	fs.Visit(func(f *flag.Flag) {
-		if f.Name == "failover" || f.Name == "cc-compete" {
-			o.deprecated = append(o.deprecated, f.Name)
-		}
-	})
-	if pw := os.Getenv("TSUBASA_PASSWORD"); pw != "" {
-		o.password = pw
-	}
-	if len(o.maps) == 0 {
-		m := mapping{name: "default", network: o.network, listen: o.listen, target: o.target, mode: o.mode, idle: o.idle, limit: o.max}
-		if m.network == "udp" {
-			m.mode = o.udpMode
-			m.idle = o.udpIdle
-			m.limit = o.maxFlows
-		}
-		o.maps = []mapping{m}
-	}
-	if err := o.logOptions.validate(); err != nil {
-		return options{}, err
-	}
-	if err := o.validateAll(); err != nil {
-		return options{}, err
-	}
-	return o, nil
+type command struct {
+	path                         string
+	check, checkRuntime, version bool
 }
 
-// Read and stat the same descriptor. Never echo a malformed line: it may contain a secret.
-func loadConfig(fs *flag.FlagSet, path string, o *options) error {
+func parseCommand(fs *flag.FlagSet, args []string) (command, error) {
+	var c command
+	fs.StringVar(&c.path, "config", "config.toml", "path to the TOML configuration")
+	fs.BoolVar(&c.check, "check", false, "show the resolved plan without network access")
+	fs.BoolVar(&c.checkRuntime, "check-runtime", false, "resolve hubs and check all local binds without connecting")
+	fs.BoolVar(&c.version, "version", false, "print version and exit")
+	if err := fs.Parse(args); err != nil {
+		return c, err
+	}
+	if fs.NArg() != 0 || strings.TrimSpace(c.path) == "" {
+		return c, errors.New("expected a nonempty -config path and no positional arguments")
+	}
+	if c.check && c.checkRuntime || c.version && (c.check || c.checkRuntime) {
+		return c, errors.New("choose one of -version, -check or -check-runtime")
+	}
+	return c, nil
+}
+
+// Stat and read the same descriptor. Never return a decoder error containing
+// source text: malformed TOML may contain a password.
+func loadPlan(path string, offline bool) (*configPlan, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !st.Mode().IsRegular() {
-		return errors.New("expected a regular file")
+		return nil, errors.New("expected a regular configuration file")
 	}
 	const maxSize = 1 << 20
 	data, err := io.ReadAll(io.LimitReader(f, maxSize+1))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(data) > maxSize {
-		return errors.New("file exceeds 1 MiB")
+		return nil, errors.New("configuration exceeds 1 MiB")
 	}
-	doc, err := conf.Parse(data)
+	var raw rawConfig
+	err = toml.NewDecoder(bytes.NewReader(data)).DisallowUnknownFields().Decode(&raw)
 	if err != nil {
-		line, _, _ := strings.Cut(err.Error(), ":")
-		if !strings.HasPrefix(line, "line ") {
-			line = "input"
+		var de *toml.DecodeError
+		if errors.As(err, &de) {
+			r, c := de.Position()
+			return nil, fmt.Errorf("invalid TOML, unknown field or wrong type at %d:%d; use [[session]] and [[forward]]", r, c)
 		}
-		return fmt.Errorf("%s: invalid syntax or duplicate key", line)
+		return nil, errors.New("invalid configuration; migrate to [[session]] and [[forward]]")
 	}
-	return applyDoc(fs, doc, o, runtime.GOOS == "windows" || st.Mode().Perm()&0077 == 0)
+	return compilePlan(raw, path, offline, runtime.GOOS == "windows" || st.Mode().Perm()&0077 == 0)
+}
+
+func (p *configPlan) print(w io.Writer) {
+	fmt.Fprintf(w, "configuration OK (offline; no network or authentication attempted): sessions=%d forwards=%d global_tcp=%d global_udp=%d\n", len(p.groups), len(p.rules), p.tcp, p.udp)
+	for _, g := range p.groups {
+		o := g.opts
+		fmt.Fprintf(w, "session %s: server=%s required=%t transport=%s paths=%d obfs=%t packet=%t fec=%t stream-window=%s conn-window=%s send-buffer=%s tcp=%d udp=%d\n", g.name, o.server, g.required, o.transport, o.paths, o.obfs, o.tunAddr != "", o.fec.Enabled, o.streamWindow, o.connWindow, o.sendBuffer, o.max, o.maxFlows)
+		if len(o.maps) == 0 {
+			fmt.Fprintln(w, "  standby: no forwards; session will still connect")
+		}
+		if p.credentials[g.name] == "" {
+			fmt.Fprintf(w, "warning: %s needs a nonempty password environment variable before startup: %s\n", g.name, o.passwordEnv)
+		}
+	}
+	for _, b := range p.rules {
+		m := b.rule
+		fmt.Fprintf(w, "forward %s: session=%s %s %s -> %s mode=%s idle=%s limit=%d\n", m.name, b.group.name, m.network, m.listen, m.target, m.mode, m.idle, m.limit)
+		if m.mode == "auto" && b.group.opts.tunAddr == "" {
+			fmt.Fprintln(w, "  warning: no Packet fallback address")
+		}
+	}
 }

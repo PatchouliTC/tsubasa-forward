@@ -45,10 +45,27 @@ func resolveServers(ctx context.Context, o options) ([]*net.UDPAddr, error) {
 	return servers, nil
 }
 
-func checkRuntime(parent context.Context, o options, out io.Writer) error {
-	if o.password == "" {
-		return errors.New("set TSUBASA_PASSWORD or password in a private config file")
+func checkPlan(parent context.Context, p *configPlan, out io.Writer) error {
+	used := map[string]string{}
+	var o options
+	var problems []error
+	for _, g := range p.groups {
+		if p.credentials[g.name] == "" {
+			problems = append(problems, fmt.Errorf("session %s: missing credentials", g.name))
+			continue
+		}
+		if err := checkHub(parent, g, used, out); err != nil {
+			problems = append(problems, fmt.Errorf("session %s: %w", g.name, err))
+		}
+		o.maps = append(o.maps, g.opts.maps...)
 	}
+	if len(problems) > 0 {
+		return errors.Join(problems...)
+	}
+	return checkBinds(o, out)
+}
+func checkHub(parent context.Context, g *sessionPlan, used map[string]string, out io.Writer) error {
+	o := g.opts
 	if o.transport != "udp" {
 		if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
 			if o.transport == "faketcp" {
@@ -65,14 +82,19 @@ func checkRuntime(parent context.Context, o options, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "server resolved: %d usable address(es); transport=%s\n", len(servers), o.transport)
+	for _, addr := range servers {
+		if err := checkInner(used, g, addr.String()); err != nil {
+			return err
+		}
+	}
+	fmt.Fprintf(out, "session %s: %d usable server address(es); transport=%s packet_configured=%t\n", g.name, len(servers), o.transport, o.tunAddr != "")
+	return nil
+}
+func checkBinds(o options, out io.Writer) error {
 	var tcp []mapping
 	for _, f := range o.maps {
 		if f.network == "tcp" {
 			tcp = append(tcp, f)
-		}
-		if f.mode == "auto" && o.tunAddr == "" {
-			fmt.Fprintf(out, "warning: %s has no packet fallback address\n", f.name)
 		}
 	}
 	ls, err := bindAll(tcp)
@@ -89,7 +111,7 @@ func checkRuntime(parent context.Context, o options, out io.Writer) error {
 		return err
 	}
 	defer plan.rollback()
-	fmt.Fprintf(out, "local binds OK: tcp=%d udp=%d packet_configured=%t\n", len(ls), len(plan), o.tunAddr != "")
+	fmt.Fprintf(out, "local binds OK: tcp=%d udp=%d\n", len(ls), len(plan))
 	fmt.Fprintln(out, "not tested: server authentication, peer IP authorization, negotiated capabilities or target reachability")
 	return nil
 }

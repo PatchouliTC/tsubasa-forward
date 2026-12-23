@@ -1,33 +1,42 @@
-# Forward v0.3.0 / Tsubasa 310.29 / wire 2. Not for 300/301 servers.
+# Forward v0.4.0 / Tsubasa 310.29 / wire 2. Not for 300/301 servers.
 # Forward DNS over UDP and TCP on the same local port.
 # See ../DEPLOYMENT.md. Set TSUBASA_PASSWORD to the matching peer password.
 # Both mappings can fall back to packets. Server peers.toml: ips = ["10.77.0.3"].
 # The server must run a DNS service on 10.77.0.1:53 (UDP and TCP).
-[session]
+[global]
+max-conns = 128
+max-flows = 128
+
+[[session]]
+name = "main"
+password-env = "TSUBASA_PASSWORD"
 server = "hub.example:15300"
 
-[wire]
+[defaults.wire]
 obfs = true  # Must match the server.
 
-[packet]
+[session.packet]
 tun-addr = "10.77.0.3/24"  # Unique address authorized for packet fallback.
 
-[udp]
-udp-mode = "auto"         # auto, datagram or packet
-udp-idle-timeout = "60s"
-max-flows = 128           # Across all UDP listeners.
+[defaults.udp]
+mode = "auto"         # auto, datagram or packet
+idle-timeout = "60s"
 
 [logging]
 stats-interval = "30s"
-log-format = "json"
+format = "json"
 
-[forward-dns-udp]
+[[forward]]
+name = "dns-udp"
+session = "main"
 network = "udp"
 listen = "127.0.0.1:1053"
 target = "10.77.0.1:53"
 max-flows = 64            # This listener only.
 
-[forward-dns-tcp]
+[[forward]]
+name = "dns-tcp"
+session = "main"
 network = "tcp"
 listen = "127.0.0.1:1053"
 target = "10.77.0.1:53"

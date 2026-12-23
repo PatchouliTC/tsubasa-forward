@@ -18,21 +18,14 @@ import (
 )
 
 func TestWire2Migration(t *testing.T) {
-	o, err := parseArgs("-config", cfgPath(t, base+"[session]\nfailover=5s\n[packet]\ncc-compete=false\n"))
-	if err != nil || !slices.Equal(o.deprecated, []string{"cc-compete", "failover"}) {
-		t.Fatalf("%v, %v", o.deprecated, err)
-	}
-	clean, err := parseArgs("-config", cfgPath(t, base))
-	if err != nil || sessionChanged(o, clean) || len(clean.deprecated) != 0 {
-		t.Fatal("obsolete options should not affect the session", err)
-	}
-	if _, err := parseArgs("-config", cfgPath(t, base), "-cc", "-cc-compete"); err == nil || !strings.Contains(err.Error(), "cc-compete") {
-		t.Fatal("expected migration guidance", err)
+	for _, bad := range []string{"[defaults]\nfailover=\"5s\"", "[defaults.packet]\ncc-compete=false"} {
+		if _, err := parseArgs("-config", cfgPath(t, base+bad)); err == nil {
+			t.Fatal("obsolete setting accepted")
+		}
 	}
 }
-
 func TestHostAnnouncements(t *testing.T) {
-	o, err := parseArgs("-config", "../../examples/stream-only.toml")
+	o, err := parseArgs("-config", "../../examples/stream-only.toml", "-check")
 	if err != nil || len(o.maps) != 2 || o.maps[0].mode != "stream" || o.maps[1].mode != "datagram" || o.tunAddr != "" {
 		t.Fatal("strict stream example", err)
 	}

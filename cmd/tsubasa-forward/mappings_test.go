@@ -10,21 +10,29 @@ import (
 	"time"
 )
 
-const multi = `[session]
-server = "hub.example:15300"
-[forward-one]
-listen = "127.0.0.1:32101"
-target = "10.77.0.1:80"
-[forward-two]
-listen = "127.0.0.1:32102"
-target = "10.77.0.2:22"
-mode = "packet"
-max-conns = 3
-[packet]
-tun-addr = "10.77.0.4/24"
-[defaults]
-mode = "stream"
-idle-timeout = "9s"
+const multi = `[global]
+max-conns=17
+[defaults.tcp]
+mode="stream"
+idle-timeout="9s"
+[[session]]
+name="main"
+server="hub.example:15300"
+password="test-only"
+[session.packet]
+tun-addr="10.77.0.4/24"
+[[forward]]
+name="one"
+session="main"
+listen="127.0.0.1:32101"
+target="10.77.0.1:80"
+[[forward]]
+name="two"
+session="main"
+listen="127.0.0.1:32102"
+target="10.77.0.2:22"
+mode="packet"
+max-conns=3
 `
 
 func TestGroups(t *testing.T) {
@@ -36,10 +44,6 @@ func TestGroups(t *testing.T) {
 	if len(o.maps) != 2 || o.maps[0].mode != "stream" || o.maps[1].mode != "packet" || o.maps[1].limit != 3 || o.maps[0].idle != 9*time.Second {
 		t.Fatal(o.maps)
 	}
-	o, err = parseArgs("-config", p, "-mode", "auto", "-idle-timeout", "3s")
-	if err != nil || o.maps[1].mode != "auto" || o.maps[0].idle != 3*time.Second {
-		t.Fatal(err)
-	}
 	if _, err = parseArgs("-config", p, "-target", "x:80"); err == nil {
 		t.Fatal("ambiguous target")
 	}
@@ -48,22 +52,39 @@ func TestGroups(t *testing.T) {
 	}
 }
 func TestGroupErrors(t *testing.T) {
-	for _, bad := range []string{"[wire]\ntransport=auto\npaths=2", "[wire]\ntransport=faketcp\npaths=2", "[stream]\nstream-window=64MiB", "[stream]\nconn-window=4MB", "[stream]\nstream-send-buffer=18446744073709551615GiB", "[wire]\nserver=x:1", "[fec]\nfec-min=18", "[forward-x]\nlisten=127.0.0.1:32101\ntarget=x:1", "[forward-x]\ntarget=x:1", "[forward-x]\npaths=1", "[packet]\ncc-compete=true", "[wrong]\nfoo=3"} {
+	for _, bad := range []string{`[defaults.wire]
+transport="auto"
+paths=2`, `[defaults.wire]
+transport="faketcp"
+paths=2`, `[defaults.stream]
+window="64MiB"`, `[defaults.stream]
+conn-window="4MB"`, `[defaults.stream]
+send-buffer="18446744073709551615GiB"`, `[defaults.fec]
+min=18`, `[defaults.wire]
+server="x:1"`, `[defaults.packet]
+cc-compete=true`, `[[forward]]
+name="x"
+session="main"
+listen="127.0.0.1:32101"
+target="x:1"`, `[[forward]]
+name="x"
+session="main"
+target="x:1"`} {
 		if _, err := parseArgs("-config", cfgPath(t, multi+bad)); err == nil {
 			t.Error(bad)
 		}
 	}
 }
 func TestWireConfig(t *testing.T) {
-	o, e := parseArgs("-config", cfgPath(t, multi+`[wire]
-transport = "auto"
-[stream]
-stream-window = "2MiB"
-stream-send-buffer = "512KiB"
-tail-repair = false
-[fec]
-fec = true
-fec-gen = 8
+	o, e := parseArgs("-config", cfgPath(t, multi+`[defaults.wire]
+transport="auto"
+[defaults.stream]
+window="2MiB"
+send-buffer="512KiB"
+tail-repair=false
+[defaults.fec]
+enabled=true
+gen=8
 `))
 	if e != nil {
 		t.Fatal(e)
@@ -93,7 +114,7 @@ func checkLimit(t *testing.T, limit, total, idx int) {
 	maps := []mapping{{name: "x", listen: "127.0.0.1:0", mode: "stream", limit: limit}, {name: "y", listen: "127.0.0.2:0", mode: "stream", limit: limit}}
 	s := stubOpener{make(chan net.Conn, 2)}
 	log := &eventLog{}
-	m := newManager(t.Context(), routes{stream: s}, log)
+	m := testManager(t.Context(), routes{stream: s}, log)
 	if err := m.apply(options{maps: maps, max: total, logOptions: logOptions{level: "error", format: "text"}}); err != nil {
 		t.Fatal(err)
 	}

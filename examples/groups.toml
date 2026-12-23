@@ -1,0 +1,101 @@
+# Forward v0.4.0 multi-session example, not accepted by v0.3.0.
+# Save as ./config.toml or select an explicit path with -config.
+# Both example hubs support streams and use obfs. Replace hosts and targets.
+
+[global]
+max-conns = 64
+max-flows = 64
+
+[logging]
+level = "info"
+format = "json"
+stats-interval = "10s"
+
+[defaults]
+startup-timeout = "20s"
+keepalive = "15s"
+
+[defaults.wire]
+transport = "udp"
+paths = 1
+obfs = true
+
+[defaults.stream]
+window = "8MiB"
+conn-window = "32MiB"
+send-buffer = "8MiB"
+tail-repair = true
+
+[defaults.packet]
+mtu = 1380
+reorder = true
+
+[defaults.fec]
+enabled = false
+
+[defaults.tcp]
+mode = "auto"
+idle-timeout = "5m"
+
+[defaults.udp]
+mode = "auto"
+idle-timeout = "60s"
+
+# JP: two UDP paths; automatic Packet fallback to an authorized host address.
+[[session]]
+name = "jp"
+server = "jp.example:15300"
+password-env = "FORWARD_JP_PASSWORD"
+required = true
+max-conns = 48
+max-flows = 32
+
+[session.wire]
+paths = 2
+
+[session.packet]
+tun-addr = "10.77.0.3/24"
+
+# HK: streams-only peer (ips = "none"); one UDP path, no Packet fallback.
+[[session]]
+name = "hk"
+server = "hk.example:15300"
+password-env = "FORWARD_HK_PASSWORD"
+required = false
+startup-timeout = "12s"
+max-conns = 32
+max-flows = 48
+
+[session.stream]
+send-buffer = "2MiB"
+
+[session.tcp]
+mode = "stream"
+
+[session.udp]
+mode = "datagram"
+idle-timeout = "30s"
+
+[[forward]]
+name = "jp-web"
+session = "jp"
+network = "tcp"
+listen = "127.0.0.1:18080"
+target = "10.77.0.1:8080"
+max-conns = 16
+
+[[forward]]
+name = "hk-dns-tcp"
+session = "hk"
+network = "tcp"
+listen = "127.0.0.1:1053"
+target = "10.88.0.1:53"
+
+[[forward]]
+name = "hk-dns-udp"
+session = "hk"
+network = "udp"
+listen = "127.0.0.1:1053"
+target = "10.88.0.1:53"
+idle-timeout = "15s"
+max-flows = 16
