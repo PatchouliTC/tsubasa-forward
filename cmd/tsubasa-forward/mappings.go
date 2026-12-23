@@ -20,8 +20,9 @@ type mapping struct {
 }
 
 func (o options) validateAll() error {
-	if len(o.maps) == 0 {
-		return errors.New("missing mapping")
+	// Standby sessions still need valid settings even without per-mapping validation.
+	if o.startup <= 0 || o.paths < 1 || o.paths > crypto.MaxPaths {
+		return errors.New("invalid startup timeout or path count")
 	}
 	if o.max < 1 || o.max > 65535 || o.idle < 0 || (o.mode != "auto" && o.mode != "stream" && o.mode != "packet") {
 		return errors.New("invalid defaults")
@@ -56,7 +57,6 @@ func (o options) validateAll() error {
 		if err := x.validate(); err != nil {
 			return fmt.Errorf("%s: %w", m.name, err)
 		}
-
 	}
 	_, err := o.relayConfig(make([]byte, crypto.PSKSize))
 	return err

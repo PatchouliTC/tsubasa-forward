@@ -1,4 +1,4 @@
-# Forward v0.4.0-rc.1 / Tsubasa 310.29 / wire 2. Not for 300/301 servers.
+# Forward v0.4.0 / Tsubasa 310.29 / wire 2. Not for 300/301 servers.
 # Three TCP listeners sharing one session. Set TSUBASA_PASSWORD first.
 # All inherit mode = "auto". Each target is a service on the hub itself.
 # See ../DEPLOYMENT.md. Server peers.toml: ips = ["10.77.0.3"].

@@ -118,7 +118,7 @@ func (r *sessionRegistry) attempt(g *sessionPlan, password string, key *[]byte) 
 	}
 	// An optional session may have completed while a mapping reload committed.
 	r.mu.Lock()
-	current := r.plan.byName(g.name)
+	current := r.plan.byName[g.name]
 	err = live.supports(current.opts)
 	if err == nil {
 		err = r.ctx.Err()
@@ -190,20 +190,10 @@ func (r *sessionRegistry) startOptional(p *configPlan) {
 	}
 }
 
-func (p *configPlan) byName(name string) *sessionPlan {
-	for _, g := range p.groups {
-		if g.name == name {
-			return g
-		}
-	}
-	return nil
-}
-
 // Bind immutable listener rules to stable slots. Do not copy credentials or
 // transport settings into per-connection state.
 func (r *sessionRegistry) listeners(p *configPlan) options {
-	first := p.groups[0].opts
-	o := options{logOptions: first.logOptions, configPath: first.configPath, max: p.tcp, maxFlows: p.udp}
+	o := options{logOptions: p.logging, configPath: p.configPath, max: p.tcp, maxFlows: p.udp}
 	for _, b := range p.rules {
 		f := b.rule
 		f.group = r.groups[b.group.name]
@@ -221,7 +211,7 @@ func (p *configPlan) replacement(next *configPlan) error {
 		return errors.New("session membership changed; restart required")
 	}
 	for _, g := range p.groups {
-		h := next.byName(g.name)
+		h := next.byName[g.name]
 		if h == nil || g.required != h.required || p.credentials[g.name] != next.credentials[g.name] || sessionChanged(g.opts, h.opts) {
 			return fmt.Errorf("session %s changed; restart required", g.name)
 		}

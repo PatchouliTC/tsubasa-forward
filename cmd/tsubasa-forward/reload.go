@@ -198,7 +198,7 @@ func sessionChanged(a, b options) bool {
 	return a.sessionName != b.sessionName || a.passwordEnv != b.passwordEnv || a.server != b.server || a.password != b.password || a.paths != b.paths || a.obfs != b.obfs || a.rate != b.rate || a.tunAddr != b.tunAddr || a.dns != b.dns || a.dialTimeout != b.dialTimeout || a.startup != b.startup || !reflect.DeepEqual(a.wireOptions, b.wireOptions)
 }
 func (m *manager) reload(old *configPlan) (*configPlan, error) {
-	next, err := loadPlan(old.groups[0].opts.configPath, false)
+	next, err := loadPlan(old.configPath, false)
 	if err != nil {
 		return old, err
 	}
@@ -251,7 +251,7 @@ func (m *manager) loop(p *configPlan, signals <-chan os.Signal) error {
 			ch = tick.C
 		}
 	}
-	reset(p.groups[0].opts.interval)
+	reset(p.logging.interval)
 	defer func() {
 		if tick != nil {
 			tick.Stop()
@@ -276,7 +276,7 @@ func (m *manager) loop(p *configPlan, signals <-chan os.Signal) error {
 				m.log.failure("reload_rejected", "error", err.Error())
 				continue
 			}
-			if interval := next.groups[0].opts.interval; interval != p.groups[0].opts.interval {
+			if interval := next.logging.interval; interval != p.logging.interval {
 				m.sessionStats(time.Now(), false)
 				reset(interval)
 			}

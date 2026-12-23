@@ -2,12 +2,12 @@
 
 [简体中文](README.zh-CN.md)
 
-> **v0.4.0-rc.1 — Release candidate.** The client configuration has changed. Back up your v0.3.0 binary and configuration together. Start with [the new examples](examples/groups.toml) and run `-check` before switching.
+> **v0.4.0 — Configuration migration.** The client configuration has changed. Back up your v0.3.0 binary and configuration together. Start with [the new examples](examples/groups.toml) and run `-check` before switching.
 
 | Server | Forward download | Wire protocol |
 | --- | --- | --- |
-| Tsubasa 310.29 | [v0.4.0-rc.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.0-rc.1) · Pre-release | 2 |
-| Tsubasa 310.29 | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) | 2 |
+| Tsubasa 310.29 | [v0.4.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.0) · Stable | 2 |
+| Tsubasa 310.29 | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) · Previous release | 2 |
 | Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · Legacy (no longer maintained) | 1 |
 
 Check both binaries with `-version` before upgrading. Packet fallback cannot bridge different wire versions.
@@ -97,6 +97,8 @@ Replace `[session]` with `[[session]]` and add `name`. Replace each `[forward-NA
 
 See [groups.toml](examples/groups.toml). Every group owns its credentials, relay client, optional Packet stack and path sampler. A group is not an individual wire handshake. New sessions are initialized with serialized password derivation and at most two concurrent attempts. `startup-timeout` covers DNS and the initial handshake, not time in the queue or key derivation; cancellation may need to wait for an in-progress handshake to return.
 
+**Standby groups:** The configuration needs at least one forward in total, but a group can have none. A standby group still connects, reserves its identity and consumes resources. To move the last mapping, change its `session` to an already started group and reload. There is no automatic failover between groups.
+
 At least one group must be required (the default). Required groups must start before forwarding. A group with `required = false` retries initial connection failures in the background. Its ports stay reserved; until it starts, TCP accepts are closed and UDP datagrams are dropped. No traffic is reassigned to another group. Missing credentials and invalid local settings are configuration errors even for optional groups. The relay handles reconnection after startup.
 
 Global, group and listener limits all apply. `max-rate` is per session, not a process-wide rate. When interval logging is enabled, `stats` reports process totals, `session_stats` reports admissions per group and `link_stats` reports paths scoped to that group. `started` means the client completed initialization, not that a target is reachable.
@@ -158,7 +160,7 @@ Process statistics include `goroutines`, cumulative `gc_cycles` and
 
 ## Releases
 
-Download the archive for your OS and CPU from [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases). The v0.4.0-rc.1 archive contains the executable, six examples, the deployment guide, both READMEs and license notices. Download `SHA256SUMS` alongside the archive. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS` before extracting it.
+Download the archive for your OS and CPU from [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases). The v0.4.0 archive contains the executable, six examples, the deployment guide, both READMEs and license notices. Download `SHA256SUMS` alongside the archive. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS` before extracting it.
 
 For maintainers: pushing a version tag such as `v0.1.0` runs CI and publishes Linux, Windows and macOS builds for amd64 and arm64. Tags such as `v0.1.0-rc.1` publish a prerelease. Branch pushes and pull requests only run checks. To build archives locally without publishing, run `bash scripts/package.sh v0.1.0` on Linux with an empty `dist/` directory. The tag sets the client version, not the Tsubasa library version.
 

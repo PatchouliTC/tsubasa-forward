@@ -107,9 +107,12 @@ type forwardSpec struct {
 // Plans are immutable after compilation. Runtime capability and admission
 // checks belong to the selected client, not the configuration compiler.
 type configPlan struct {
-	tcp, udp int
-	groups   []*sessionPlan
-	rules    []boundRule
+	configPath string
+	logging    logOptions
+	byName     map[string]*sessionPlan
+	tcp, udp   int
+	groups     []*sessionPlan
+	rules      []boundRule
 	// Keep secrets outside the session views referenced by individual rules.
 	credentials map[string]string
 }
@@ -167,7 +170,7 @@ func (s sessionSpec) resolve(d sessionDefaults, p *configPlan, private, offline 
 		o.passwordEnv = *s.Env
 		o.password = os.Getenv(*s.Env)
 		if !offline && o.password == "" {
-			return o, errors.New("password-env is unset or empty")
+			return o, fmt.Errorf("password-env %s is unset or empty", *s.Env)
 		}
 	}
 	o.wireOptions = wireOptions{
@@ -305,11 +308,12 @@ func compilePlan(raw rawConfig, path string, offline, private bool) (*configPlan
 	if err := log.validate(); err != nil {
 		return nil, err
 	}
-	index := map[string]*sessionPlan{}
+	p.configPath, p.logging = path, log
+	p.byName = make(map[string]*sessionPlan, len(raw.Sessions))
 	used := map[string]string{}
 	required := false
 	for i, s := range raw.Sessions {
-		if !validID.MatchString(s.Name) || index[s.Name] != nil {
+		if !validID.MatchString(s.Name) || p.byName[s.Name] != nil {
 			return nil, fmt.Errorf("session %d: invalid or duplicate name", i+1)
 		}
 		o, err := s.resolve(raw.Defaults, p, private, offline)
@@ -317,8 +321,6 @@ func compilePlan(raw rawConfig, path string, offline, private bool) (*configPlan
 			return nil, fmt.Errorf("session %s: %w", s.Name, err)
 		}
 		p.credentials[s.Name], o.password = o.password, ""
-		o.configPath = path
-		o.logOptions = log
 		g := &sessionPlan{name: s.Name,
 			required: pick(true, s.Required),
 			opts:     o}
@@ -333,7 +335,7 @@ func compilePlan(raw rawConfig, path string, offline, private bool) (*configPlan
 		if err := checkInner(used, g, net.JoinHostPort(host, strconv.Itoa(pn))); err != nil {
 			return nil, fmt.Errorf("session %s: %w", g.name, err)
 		}
-		index[s.Name] = g
+		p.byName[s.Name] = g
 		p.groups = append(p.groups, g)
 	}
 	if !required {
@@ -346,7 +348,7 @@ func compilePlan(raw rawConfig, path string, offline, private bool) (*configPlan
 			return nil, fmt.Errorf("forward %d: invalid or duplicate name", i+1)
 		}
 		names[f.Name] = true
-		g := index[f.Session]
+		g := p.byName[f.Session]
 		if g == nil {
 			return nil, fmt.Errorf("forward %s: missing or unknown session", f.Name)
 		}

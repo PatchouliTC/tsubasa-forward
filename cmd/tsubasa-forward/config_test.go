@@ -29,6 +29,7 @@ func parseArgs(args ...string) (options, error) {
 		return options{}, errors.New("test helper requires one group")
 	}
 	o := p.groups[0].opts
+	o.logOptions, o.configPath = p.logging, p.configPath
 	o.password = p.credentials[o.sessionName]
 	return o, nil
 }
@@ -126,6 +127,57 @@ func TestConfigFile(t *testing.T) {
 		t.Fatal("unsafe or incomplete summary")
 	}
 }
+
+func TestStandbyAndGlobalPlan(t *testing.T) {
+	const standby = `[[session]]
+name="backup"
+server="backup.test:15300"
+password-env="LAB_BACKUP"
+`
+	const logging = "[logging]\nstats-interval=\"3s\"\n"
+	t.Setenv("LAB_BACKUP", "test-only")
+	path := cfgPath(t, logging+standby+base)
+	p, err := loadPlan(path, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.byName) != 2 || len(p.byName["backup"].opts.maps) != 0 || p.byName["main"] != p.rules[0].group {
+		t.Fatal("incorrect standby index")
+	}
+	r := newRegistry(t.Context(), p, &eventLog{})
+	defer r.close()
+	o := r.listeners(p)
+	if o.configPath != path || o.interval != 3*time.Second || p.groups[0].opts.configPath != "" {
+		t.Fatal("logging or file path is not process-scoped")
+	}
+	var summary bytes.Buffer
+	p.print(&summary)
+	if !strings.Contains(summary.String(), "standby:") {
+		t.Fatal("missing standby hint")
+	}
+	// Change declaration order and move the last listener off main.
+	next, err := loadPlan(cfgPath(t, logging+strings.Replace(base, `session="main"`, `session="backup"`, 1)+standby), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.replacement(next) != nil || r.listeners(next).maps[0].group != r.groups["backup"] || len(next.byName["main"].opts.maps) != 0 {
+		t.Fatal("moving the last forward changed group identity")
+	}
+}
+
+func TestStandbyStillValidated(t *testing.T) {
+	const idle = "[[session]]\nname=\"spare\"\nserver=\"spare.test:15300\"\npassword-env=\"LAB_SPARE\"\n"
+	for _, body := range []string{idle, base + idle + `startup-timeout="0s"`, base + idle + "[session.wire]\npaths=0", base + idle + "[session.packet]\ntimeout=\"0s\"", strings.Replace(base, `name="main"`, "name=\"main\"\nrequired=false", 1)} {
+		if _, err := loadPlan(cfgPath(t, body), true); err == nil {
+			t.Error("invalid plan accepted")
+		}
+	}
+	t.Setenv("LAB_SPARE", "")
+	if _, err := loadPlan(cfgPath(t, base+idle), false); err == nil || !strings.Contains(err.Error(), "LAB_SPARE") {
+		t.Fatal("missing standby credential diagnostic", err)
+	}
+}
+
 func TestConfigErrors(t *testing.T) {
 	for _, x := range []string{base + "unknown=1", base + "mode=\"datagram\"", base + "max-conns=0", base + "idle-timeout=\"bad\"", base + "password=\"redaction-test", base + "listen=\"0.0.0.0:80\"", `[session]
 server="example:123"`, two + "max-conns=1", two + "[defaults.packet]\ntun-addr=\"10.0.0.2/24\"", strings.Replace(two, `name="hk"`, `name="jp"`, 1), strings.Replace(two, `name="dns"`, `name="web"`, 1), strings.Replace(two, `session="hk"`, `session="missing"`, 1), strings.Replace(two, `network="udp"`, `network="tcp"`, 1), strings.Replace(two, `name="jp"`, "name=\"jp\"\nrequired=false", 1), strings.Replace(two, `password-env="LAB_JP"`, "password=\"redaction-test\"\npassword-env=\"LAB_JP\"", 1), strings.Replace(strings.Replace(two, "hk.example", "JP.example", 1), "[session.udp]", "[session.packet]\ntun-addr=\"10.77.0.3/32\"\n[session.udp]", 1)} {

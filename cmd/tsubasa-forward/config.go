@@ -79,8 +79,11 @@ func (p *configPlan) print(w io.Writer) {
 	for _, g := range p.groups {
 		o := g.opts
 		fmt.Fprintf(w, "session %s: server=%s required=%t transport=%s paths=%d obfs=%t packet=%t fec=%t stream-window=%s conn-window=%s send-buffer=%s tcp=%d udp=%d\n", g.name, o.server, g.required, o.transport, o.paths, o.obfs, o.tunAddr != "", o.fec.Enabled, o.streamWindow, o.connWindow, o.sendBuffer, o.max, o.maxFlows)
+		if len(o.maps) == 0 {
+			fmt.Fprintln(w, "  standby: no forwards; session will still connect")
+		}
 		if p.credentials[g.name] == "" {
-			fmt.Fprintf(w, "warning: %s needs a nonempty password environment variable before startup\n", g.name)
+			fmt.Fprintf(w, "warning: %s needs a nonempty password environment variable before startup: %s\n", g.name, o.passwordEnv)
 		}
 	}
 	for _, b := range p.rules {

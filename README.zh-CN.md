@@ -2,12 +2,12 @@
 
 [English](README.md)
 
-> **v0.4.0-rc.1 候选版：** 客户端配置格式已变更。请一起备份 v0.3.0 程序和配置，参考[新版示例](examples/groups.toml)迁移，执行 `-check` 后再切换。
+> **v0.4.0 升级提示：** 客户端配置格式已变更。请一起备份 v0.3.0 程序和配置，参考[新版示例](examples/groups.toml)迁移，执行 `-check` 后再切换。
 
 | 服务端版本 | Forward 下载 | 握手协议 |
 | --- | --- | --- |
-| Tsubasa 310.29 | [v0.4.0-rc.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.0-rc.1) · 预发布 | Wire v2 |
-| Tsubasa 310.29 | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) | Wire v2 |
+| Tsubasa 310.29 | [v0.4.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.0) · 正式版 | Wire v2 |
+| Tsubasa 310.29 | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) · 上一版本 | Wire v2 |
 | Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · 旧版本（不再维护） | Wire v1 |
 
 升级前请在两端执行 `-version` 核对协议版本，Packet 自动回退不能跨协议代际。
@@ -75,6 +75,8 @@ TCP 的 `connection_error` 保留原始 `error`，并新增 `reason`。累计 `f
 
 参见[双组示例](examples/groups.toml)。每组有独立身份、relay 客户端、按需 Packet 栈和链路统计。启动时密码派生串行，最多同时处理两组启动尝试。`startup-timeout` 计入 DNS 与首次握手，不含排队和密码派生；取消时需等待进行中的握手退出。
 
+**备用组：** 整份配置至少保留一条映射，单个组允许零映射。备用组仍会建立连接、占用身份和资源。将最后一条映射的 `session` 改为已启动的其他组并重载即可切换，无需占位端口。不会自动跨组切换。
+
 至少一个组必须为必需组（默认 `required = true`）。所有必需组就绪后才开始转发。可选组首次启动失败时后台退避重试，不阻塞其他组；尚未启动时仍保留本地端口，TCP 接入即关闭，UDP 计数丢弃，不更换出口。可选组也必须提供合法配置和凭据。启动成功后由上游管理重连，不保证旧 TCP 跨服务端重启续传。
 
 `max-conns`、`max-flows` 同时受进程、组、映射三层限制；`max-rate` 按组计算。开启周期日志后，`stats` 为进程总计，`session_stats` 为每组准入状态，`link_stats` 按会话报告路径。`started` 只表示初始连接已建立过，不保证业务目标可达。
@@ -100,7 +102,7 @@ Linux 下可向运行中的进程发送 `SIGHUP`。解析校验、绑定新端�
 
 ## 发布与下载
 
-在 [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases) 选择对应系统和架构的压缩包，同时下载 `SHA256SUMS`。Linux 下可在同一目录运行 `sha256sum --ignore-missing -c SHA256SUMS` 校验后再解压。v0.4.0-rc.1 包内含可执行程序、六份配置示例、部署指南、双语文档和许可声明。
+在 [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases) 选择对应系统和架构的压缩包，同时下载 `SHA256SUMS`。Linux 下可在同一目录运行 `sha256sum --ignore-missing -c SHA256SUMS` 校验后再解压。v0.4.0 包内含可执行程序、六份配置示例、部署指南、双语文档和许可声明。
 
 维护者推送 `v0.1.0` 形式的标签后，CI 通过才会发布 Linux、Windows 和 macOS 的 amd64、arm64 构建。`v0.1.0-rc.1` 形式的标签会标记为预发布。普通分支推送及 PR 只执行检查。要在 Linux 本地试打包，请确保 `dist/` 为空，执行 `bash scripts/package.sh v0.1.0`，不会发布到 GitHub。标签只指定客户端版本，不改变 Tsubasa 库版本。
 

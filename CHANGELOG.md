@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.4.0 — Named session groups
+
+- Run multiple independent Tsubasa sessions in one process. Bind TCP and UDP forwards by name, with separate credentials, optional Packet stacks, diagnostics and limits.
+- Keep spare sessions connected with zero mappings. At least one forward and one required group are needed overall. Optional groups retry independently and never redirect traffic.
+- On Linux, reassign mappings to started groups with `SIGHUP`. Existing TCP connections stay on the original route; affected UDP flows retire. Changing group membership or identity requires a restart.
+- **Breaking change from v0.3.0:** Back up the old binary and configuration together. Use `[[session]]` and `[[forward]]`, select credentials explicitly and move forwarding flags into TOML. Run `-check` before switching. See [migration steps](README.md#migrating-from-v030) and [the two-group example](examples/groups.toml).
+- Requires Tsubasa 310.29 (Wire 2). Wire 1 / v0.2.1 is legacy and no longer maintained.
+- Runtime validation focused on Linux amd64 with UDP transport. Other targets are cross-built. Multi-session FakeTCP and high-PPS UDP were not separately qualified.
+
 ## v0.4.0-rc.1 — Named session groups (pre-release)
 
 - Run independent Tsubasa clients in one process. Bind TCP and UDP mappings explicitly to named sessions, with per-session credentials, defaults, Packet stacks and diagnostics.

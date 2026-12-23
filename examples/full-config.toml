@@ -1,4 +1,4 @@
-# tsubasa-forward v0.4.0-rc.1 — full reference for wire 2 (not 300/301 servers).
+# tsubasa-forward v0.4.0 — full reference for wire 2 (not 300/301 servers).
 # Migrating: remove failover and cc-compete. Failover is now automatic;
 # Both removed keys are rejected. For ips = "none" use stream-only.toml instead.
 #
