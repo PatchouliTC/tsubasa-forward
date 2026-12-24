@@ -83,6 +83,35 @@ TCP 的 `connection_error` 保留原始 `error`，并新增 `reason`。累计 `f
 
 `max-conns`、`max-flows` 同时受进程、组、映射三层限制；`max-rate` 按组计算。开启周期日志后，`stats` 为进程总计，`session_stats` 为每组准入状态，`link_stats` 按会话报告路径。`started` 只表示初始连接已建立过，不保证业务目标可达。
 
+## Linux 下用 systemd 常驻运行
+
+[服务单元示例](examples/tsubasa-forward.service)使用非 root 账户，适用于 `transport = "udp"` 和非特权回环端口（如 18080）。一个服务即可运行多个会话组。示例不授予 FakeTCP 所需的额外权限。v0.4.1 原发布包未包含此单元，使用该版本时请从仓库下载示例放到 `examples/` 下。
+
+首次安装时，在包含 Linux 可执行文件和 `examples/` 的目录执行以下命令。已有同名服务账户或配置时，跳过对应的创建步骤，避免覆盖现有文件。
+
+```sh
+sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin tsubasa-forward
+sudo install -m 0755 ./tsubasa-forward /usr/local/bin/tsubasa-forward
+sudo install -d -o root -g tsubasa-forward -m 0750 /etc/tsubasa-forward
+sudo test -e /etc/tsubasa-forward/config.toml || sudo install -o root -g tsubasa-forward -m 0640 examples/tcp.toml /etc/tsubasa-forward/config.toml
+sudo touch /etc/tsubasa-forward/forward.env
+sudo chown root:root /etc/tsubasa-forward/forward.env
+sudo chmod 0600 /etc/tsubasa-forward/forward.env
+sudoedit /etc/tsubasa-forward/config.toml /etc/tsubasa-forward/forward.env
+```
+
+在 TOML 中修改 Hub 地址、内部地址和业务目标，保留 `password-env`，不要在这份 0640 的配置里写明文密码。把对应变量写入 `forward.env`，每行一个 `名称=值`，不写 `export`。例如单组填写 `TSUBASA_PASSWORD='替换为实际密码'`；使用[多组示例](examples/groups.toml)时，分别填写 `FORWARD_JP_PASSWORD` 和 `FORWARD_HK_PASSWORD`。不要把密码写进服务单元。保留 `[logging]` 的 `file = ""` 或省略该字段，让 journald 收集日志。
+
+```sh
+sudo install -m 0644 examples/tsubasa-forward.service /etc/systemd/system/tsubasa-forward.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now tsubasa-forward
+sudo systemctl status tsubasa-forward
+sudo journalctl -u tsubasa-forward -n 50 -f
+```
+
+服务异常退出后等待 10 秒重启。`active` 只表示进程已启动，请在日志中确认 `application_ready` 和对应的 `session_established`。修改映射后执行 `sudo systemctl reload tsubasa-forward`，再检查 `reload_applied` 或 `reload_rejected`。修改环境文件、会话身份或线路参数后使用 `sudo systemctl restart tsubasa-forward`；修改单元文件后先执行 `sudo systemctl daemon-reload` 再重启。停用并取消自启：`sudo systemctl disable --now tsubasa-forward`。
+
 ## 配置与重载
 
 使用标准 TOML `[[session]]` 与 `[[forward]]`，都要填 `name`，每条映射必须写 `session` 引用。名称各自唯一，格式 `[a-z][a-z0-9_-]{0,31}`。默认读取当前目录的 `config.toml`，CLI 只保留 `-config`、`-check`、`-check-runtime`、`-version` 和帮助。见[多组示例](examples/groups.toml)。

@@ -1,0 +1,32 @@
+# System service for UDP transport and unprivileged loopback ports.
+# See README.md for first-time setup. Never put passwords in this unit.
+[Unit]
+Description=Tsubasa Forward - local TCP and UDP port forwarding
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=tsubasa-forward
+Group=tsubasa-forward
+WorkingDirectory=/etc/tsubasa-forward
+# [Required] Root-only file with one NAME=value per password-env in config.toml.
+EnvironmentFile=/etc/tsubasa-forward/forward.env
+ExecStartPre=/usr/local/bin/tsubasa-forward -config /etc/tsubasa-forward/config.toml -check
+ExecStart=/usr/local/bin/tsubasa-forward -config /etc/tsubasa-forward/config.toml
+# SIGHUP is asynchronous. Check the journal for reload_applied or reload_rejected.
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=30s
+StandardOutput=journal
+StandardError=journal
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

@@ -105,6 +105,35 @@ At least one group must be required (the default). Required groups must start be
 
 Global, group and listener limits all apply. `max-rate` is per session, not a process-wide rate. When interval logging is enabled, `stats` reports process totals, `session_stats` reports admissions per group and `link_stats` reports paths scoped to that group. `started` means the client completed initialization, not that a target is reachable.
 
+## Run as a Linux systemd service
+
+The [example unit](examples/tsubasa-forward.service) runs as a dedicated non-root user. It assumes `transport = "udp"` and unprivileged loopback ports such as 18080. One service can run multiple session groups. It does not grant extra privileges for FakeTCP. The original v0.4.1 archives predate this unit; download it from the repository into `examples/` if needed.
+
+For a **first install**, run these commands from the directory containing the Linux binary and `examples/`. Skip account creation or file initialization if they already exist; `install` overwrites existing files.
+
+```sh
+sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin tsubasa-forward
+sudo install -m 0755 ./tsubasa-forward /usr/local/bin/tsubasa-forward
+sudo install -d -o root -g tsubasa-forward -m 0750 /etc/tsubasa-forward
+sudo test -e /etc/tsubasa-forward/config.toml || sudo install -o root -g tsubasa-forward -m 0640 examples/tcp.toml /etc/tsubasa-forward/config.toml
+sudo touch /etc/tsubasa-forward/forward.env
+sudo chown root:root /etc/tsubasa-forward/forward.env
+sudo chmod 0600 /etc/tsubasa-forward/forward.env
+sudoedit /etc/tsubasa-forward/config.toml /etc/tsubasa-forward/forward.env
+```
+
+Edit the hub, inner address and targets. Keep `password-env` in the group-readable TOML; do not put literal passwords there or in the unit. In `forward.env`, set one `NAME=value` per session credential without `export`, e.g. `TSUBASA_PASSWORD='replace-with-real-password'`. For the [multi-session example](examples/groups.toml), set both `FORWARD_JP_PASSWORD` and `FORWARD_HK_PASSWORD`. Leave `[logging]` `file` empty or unset for journald.
+
+```sh
+sudo install -m 0644 examples/tsubasa-forward.service /etc/systemd/system/tsubasa-forward.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now tsubasa-forward
+sudo systemctl status tsubasa-forward
+sudo journalctl -u tsubasa-forward -n 50 -f
+```
+
+The unit retries failed processes after 10 seconds. `active` means the process started; check for `application_ready` and the relevant `session_established` events. After mapping edits, run `sudo systemctl reload tsubasa-forward` and check for `reload_applied` or `reload_rejected`. Use `sudo systemctl restart tsubasa-forward` after changing the environment file, session identity or transport. For unit edits, run `sudo systemctl daemon-reload` before restarting. To stop and disable autostart, run `sudo systemctl disable --now tsubasa-forward`.
+
 ## Reload and logs
 
 On Linux, send `SIGHUP` to reread the same file for mappings, limits and logging. If validation, binding a new port or opening the log fails, the
