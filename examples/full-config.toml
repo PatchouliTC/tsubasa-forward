@@ -1,4 +1,7 @@
 # tsubasa-forward v0.4.1 / Tsubasa v1.310.34 / Wire 2 (310-series hubs only).
+# [Required] always set; [One of] choose exactly one credential per session.
+# [Conditional] required for the stated use; [Optional] may be omitted.
+# Defaults below are Forward defaults, not necessarily the example values.
 # Client baseline: Tsubasa 310.34 (github.com/AFK-in-RL/tsubasa v1.310.34).
 # The library version is local; run ./tsubasa-forward -version to inspect it.
 # Reference: https://github.com/AFK-in-RL/tsubasa/tree/v310.34
@@ -18,128 +21,132 @@
 # Targets are services on the server itself. No additional peer or gateway needed.
 # Durations use Go syntax (e.g. "500ms", "10s", "5m", "1h30m").
 
+# Only [[session]] and [[forward]] are mandatory tables (at least one each).
+# Session tuning overrides individual defaults; a forward overrides its protocol's
+# mode and timeout. Limits at all three levels apply simultaneously.
 [global]
-max-conns = 128
-max-flows = 128
+max-conns = 128  # [Optional] Default: 128; process-wide, 1..65535.
+max-flows = 128  # [Optional] Default: 128; process-wide, 1..65535.
 
 [[session]]
-name = "main"
-required = true
+name = "main"  # [Required] Unique session name.
+required = true  # [Optional] Default: true. At least one group must be required.
 # Per-session link scorecard interval, independent of stats-interval.
-report = "0s"
-password-env = "TSUBASA_PASSWORD"
+report = "0s"  # [Optional] Inherits defaults.report; built-in: 0s (off).
+password-env = "TSUBASA_PASSWORD"  # [One of] Set password-env OR password, never both.
 # Tsubasa endpoint (host:port), not the service being forwarded.
-server = "hub.example:15300"
+server = "hub.example:15300"  # [Required] Hub host:port.
 # Shared authentication password. A nonempty TSUBASA_PASSWORD is read only when explicitly selected.
 # Replace password-env with password in a private file (chmod 600 on Unix).
-# password = "your-private-password"
+# password = "your-private-password"  # [One of] Replace password-env; private file only.
 # Maximum wait for initial endpoint resolution and the Tsubasa handshake.
-startup-timeout = "20s"
+startup-timeout = "20s"  # [Optional] Inherits defaults.startup-timeout; built-in: 20s; >0.
 # Session keepalive interval. "0s" disables keepalives.
-keepalive = "15s"
+keepalive = "15s"  # [Optional] Inherits defaults.keepalive; built-in: 15s; 0s disables.
 
 [defaults.wire]
 # Outer transport, independent of the application's network and forwarding mode.
 # udp | faketcp | auto. Auto starts on UDP. FakeTCP requires OS support and
 # privileges. This client requires an IPv4 server for faketcp and auto.
-transport = "udp"
+transport = "udp"  # [Optional] Default: udp; udp | faketcp | auto.
 # Number of paths per session (1..16); only udp permits more than one.
-paths = 1
+paths = 1  # [Optional] Default: 1; 1..16, >1 requires udp.
 # Outer payload budget in bytes (1280..65507), not the inner IP interface MTU.
-mtu = 1452
+mtu = 1452  # [Optional] Default: 1452 bytes; 1280..65507.
 # Measure path characteristics after the handshake.
-calibrate = true
+calibrate = true  # [Optional] Default: true.
 # Discover path MTU during calibration. Ignored if calibration is disabled.
-pmtu = true
+pmtu = true  # [Optional] Default: true; only with calibrate=true.
 # Packet-size range to avoid: "auto", "none" or "LO-HI" in IPv4 total bytes.
 # This is unrelated to stream flow-control windows. Calibration can update it.
-window = "auto"
+window = "auto"  # [Optional] Default: auto; auto | none | 0 | LO-HI.
 # Handling of packets in that range: auto chooses, padup pads, split fragments.
-policy = "auto"
+policy = "auto"  # [Optional] Default: auto; auto | padup | split.
 # Use the upstream packet obfuscation layer. Must match the server setting.
-obfs = true
+obfs = true  # [Optional] Default: false; match the hub.
 
 [defaults.stream]
 # Per-session outbound stream rate budget, not a packet-mode or download limit.
 # "none" or "0" = unlimited. "40M" = 40,000,000 bits/s. Units: k, M, G.
-max-rate = "none"
+max-rate = "none"  # [Optional] Default: unlimited; none | 0 | rate such as 40M or 1.5G.
 # Send proactive repair symbols for this end's stream traffic. Disabling this
 # does not disable recovery of missing reliable stream data.
-tail-repair = true
+tail-repair = true  # [Optional] Default: true.
 # Flow-control and buffer sizes accept integer bytes or B/KiB/MiB/GiB, 64KiB..1GiB.
 # These are limits, not preallocations or a cap on total process memory.
 # Receive credit per reliable stream; must not exceed conn-window.
-window = "8MiB"
+window = "8MiB"  # [Optional] Default: 8MiB; <= conn-window.
 # Receive credit shared across all reliable streams on the connection.
-conn-window = "32MiB"
+conn-window = "32MiB"  # [Optional] Default: 32MiB.
 # Maximum unsent data buffered per reliable stream before writes block.
-send-buffer = "8MiB"
+send-buffer = "8MiB"  # [Optional] Default: 8MiB.
 
 [session.packet]
 # Packet mode and automatic fallback require a unique, server-authorized inner
 # IPv4 CIDR. Only host addresses (/32 and /128) are announced, not the subnet.
 # No system TUN is created. For dual stack replace the next value
 # with "10.77.0.3/24,fd77::3/64". Never reuse another active client's address.
-tun-addr = "10.77.0.3/24"
+tun-addr = "10.77.0.3/24"  # [Conditional] Required for Packet or auto fallback; omit for streams only.
 # MTU in bytes for the on-demand userspace IP stack (1280..1380).
-mtu = 1380
+mtu = 1380  # [Optional] Inherits defaults.packet.mtu; built-in: 1380 bytes; 1280..1380.
 # Timeout for tunnel-side DNS and opening a packet-mode endpoint.
-timeout = "10s"
+timeout = "10s"  # [Optional] Inherits defaults.packet.timeout; built-in: 10s; >0.
 # Tunnel-reachable IPv4 resolver for A queries. Required for domain targets
 # with packet mode or configured fallback. Not needed for the IP targets below.
-# dns = "10.77.0.1"
+# dns = "10.77.0.1"  # [Conditional] Required for domain targets using Packet or configured fallback.
 # Resequence inbound tunnel packets before handing them to the IP stack.
-reorder = true
+reorder = true  # [Optional] Inherits defaults.packet.reorder; built-in: true.
 # Requested reorder depth (1..65535); the library rounds to a power of two.
-reorder-depth = 256
+reorder-depth = 256  # [Optional] Inherits defaults.packet.reorder-depth; built-in: 256; 1..65535, used when reordering.
 # Wait for missing packets before skipping a gap. Allow time for FEC repairs.
-reorder-hold = "40ms"
+reorder-hold = "40ms"  # [Optional] Inherits defaults.packet.reorder-hold; built-in: 40ms; >0, used when reordering.
 # Use the shared path rate controller for packet pacing (experimental).
-cc = false
+cc = false  # [Optional] Inherits defaults.packet.cc; built-in: false; Packet pacing only.
 
 [defaults.fec]
 # Match the server for packet FEC. Independent of stream stripe repairs.
-enabled = false
+enabled = false  # [Optional] Default: false; Packet FEC, not Stream repair.
+# The following tuning fields affect Packet FEC only when enabled.
 # Number of source packets per coding generation.
-gen = 16
+gen = 16  # [Optional] Default: 16; 1..1024.
 # Minimum repair redundancy requested from the peer. Zero allows adaptation
 # down to no repairs on a clean path; it does not turn off FEC.
-min = 0
+min = 0  # [Optional] Default: 0; 0..gen.
 # Maximum repair redundancy per generation. Zero uses the generation size.
-max = 0
+max = 0  # [Optional] Default: 0 means gen; otherwise min..gen.
 # Desired residual loss fraction after repair (0.001 = 0.1%), not a guarantee.
-target = 0.001
+target = 0.001  # [Optional] Default: 0.001; 0 <= target < 1.
 # Request additional repair symbols when both peers support FEC and HARQ.
-harq = true
+harq = true  # [Optional] Default: true; requires Packet FEC to take effect.
 
 [defaults.tcp]
 # TCP: auto prefers reliable streams; stream requires them; packet forces IP.
 # Auto falls back only on missing capability, never on a reset or dial failure.
-mode = "auto"
+mode = "auto"  # [Optional] Default: auto; auto | stream | packet.
 # Close idle TCP connections after no progress in either direction; 0s disables.
-idle-timeout = "5m"
+idle-timeout = "5m"  # [Optional] Default: 5m; 0s disables.
 
 [defaults.udp]
 # UDP: auto prefers datagrams; datagram requires them; packet forces IP.
 # Neither path guarantees delivery or order. Oversize datagrams may be dropped.
-mode = "auto"
+mode = "auto"  # [Optional] Default: auto; auto | datagram | packet.
 # Reclaim a UDP flow after this much inactivity in both directions. Must be > 0.
-idle-timeout = "60s"
+idle-timeout = "60s"  # [Optional] Default: 60s; >0.
 
 [logging]
 # Minimum event severity: debug | info | warn | error. Stats are info events.
-level = "info"
+level = "info"  # [Optional] Default: info; debug | info | warn | error.
 # Output encoding: text or json (one event per line).
-format = "text"
+format = "text"  # [Optional] Default: text; text | json.
 # Empty writes to stderr. Otherwise use a private regular file in an existing
 # directory. Relative paths start at the process working directory.
-file = ""
+file = ""  # [Optional] Default: stderr; empty string selects stderr.
 # Include connection lifecycle events. Debug level also enables these.
-connections = false
+connections = false  # [Optional] Default: false; debug also logs connections.
 # Application counters and per-path link_stats interval. 0s disables; otherwise >= 1s.
 # tx_rate_mbps is local sending, not download capacity. Check pressed before interpreting it.
 # TCP bytes settle on close. UDP sent counts submissions, not delivery.
-stats-interval = "30s"
+stats-interval = "30s"  # [Optional] Default: 0s (off); otherwise >=1s.
 
 # Every [[forward]] names its session. No command-line overrides.
 # Limits apply at process, session and mapping scope. Only loopback listeners are allowed.
@@ -148,44 +155,44 @@ stats-interval = "30s"
 # wire, stream, packet, FEC or report settings requires restarting the process.
 
 [[forward]]
-name = "dns-tcp"
-session = "main"
+name = "dns-tcp"  # [Required] Unique forward name.
+session = "main"  # [Required] Exact session name, even for one group.
 # Local application protocol. Omitting network selects TCP.
-network = "tcp"
+network = "tcp"  # [Optional] Default: tcp; tcp | udp.
 # Local IP and port that applications connect to. Use [::1]:1053 for IPv6.
-listen = "127.0.0.1:1053"
+listen = "127.0.0.1:1053"  # [Required] Loopback IP:port.
 # Fixed service reachable through the tunnel. Here the hub runs a DNS service.
-target = "10.77.0.1:53"
+target = "10.77.0.1:53"  # [Required] Fixed host:port.
 # Additional connection ceiling for this listener only.
-max-conns = 32
+max-conns = 32  # [Optional] Inherits session.max-conns; tcp only, 1..65535.
 # Override the default TCP idle timeout for this mapping.
-idle-timeout = "1m"
+idle-timeout = "1m"  # [Optional] Inherits session.tcp.idle-timeout; built-in: 5m; 0s disables.
 
 [[forward]]
-name = "dns-udp"
-session = "main"
+name = "dns-udp"  # [Required] Unique forward name.
+session = "main"  # [Required] Exact session name, even for one group.
 # UDP can share a numeric port with TCP, but not another UDP listener.
-network = "udp"
-listen = "127.0.0.1:1053"
-target = "10.77.0.1:53"
+network = "udp"  # [Optional] Default: tcp; tcp | udp.
+listen = "127.0.0.1:1053"  # [Required] Loopback IP:port.
+target = "10.77.0.1:53"  # [Required] Fixed host:port.
 # Per-listener UDP flow ceiling and inactivity timeout.
-max-flows = 64
-idle-timeout = "30s"
+max-flows = 64  # [Optional] Inherits session.max-flows; udp only, 1..65535.
+idle-timeout = "30s"  # [Optional] Inherits session.udp.idle-timeout; built-in: 60s; >0.
 
 [[forward]]
-name = "web"
-session = "main"
-network = "tcp"
-listen = "127.0.0.1:18080"
-target = "10.77.0.1:8080"
+name = "web"  # [Required] Unique forward name.
+session = "main"  # [Required] Exact session name, even for one group.
+network = "tcp"  # [Optional] Default: tcp; tcp | udp.
+listen = "127.0.0.1:18080"  # [Required] Loopback IP:port.
+target = "10.77.0.1:8080"  # [Required] Fixed host:port.
 # Override per mapping if needed. Keep auto for packet fallback.
-mode = "auto"
+mode = "auto"  # [Optional] Inherits session.tcp.mode; built-in: auto; auto | stream | packet.
 
 [[forward]]
-name = "telemetry"
-session = "main"
-network = "udp"
-listen = "127.0.0.1:15000"
-target = "10.77.0.1:5000"
+name = "telemetry"  # [Required] Unique forward name.
+session = "main"  # [Required] Exact session name, even for one group.
+network = "udp"  # [Optional] Default: tcp; tcp | udp.
+listen = "127.0.0.1:15000"  # [Required] Loopback IP:port.
+target = "10.77.0.1:5000"  # [Required] Fixed host:port.
 # Prefer a datagram flow. Use packet only if the capability is unavailable.
-mode = "auto"
+mode = "auto"  # [Optional] Inherits session.udp.mode; built-in: auto; auto | datagram | packet.

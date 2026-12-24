@@ -1,44 +1,47 @@
 # tsubasa-forward v0.4.1 / Tsubasa v1.310.34 / Wire 2 (310-series hubs only).
+# [Required] always set; [One of] choose exactly one credential per session.
+# [Conditional] required for the stated use; [Optional] may be omitted.
+# Defaults below are Forward defaults, not necessarily the example values.
 # Copy to ./config.toml, edit the endpoints, then run: ./tsubasa-forward -check
 # Forward DNS over UDP and TCP on the same local port.
 # See ../DEPLOYMENT.md. Set TSUBASA_PASSWORD to the matching peer password.
 # Both mappings can fall back to packets. Server peers.toml: ips = ["10.77.0.3"].
 # The server must run a DNS service on 10.77.0.1:53 (UDP and TCP).
 [global]
-max-conns = 128
-max-flows = 128
+max-conns = 128  # [Optional] Default: 128; process-wide, 1..65535.
+max-flows = 128  # [Optional] Default: 128; process-wide, 1..65535.
 
 [[session]]
-name = "main"
-password-env = "TSUBASA_PASSWORD"
-server = "hub.example:15300"
+name = "main"  # [Required] Unique session name.
+password-env = "TSUBASA_PASSWORD"  # [One of] Set password-env OR password, never both.
+server = "hub.example:15300"  # [Required] Hub host:port.
 
 [defaults.wire]
-obfs = true  # Must match the server.
+obfs = true  # [Optional] Default: false; match the hub.
 
 [session.packet]
-tun-addr = "10.77.0.3/24"  # Unique address authorized for packet fallback.
+tun-addr = "10.77.0.3/24"  # [Conditional] Required for Packet or auto fallback; omit for streams only.
 
 [defaults.udp]
-mode = "auto"         # auto, datagram or packet
-idle-timeout = "60s"
+mode = "auto"  # [Optional] Default: auto; auto | datagram | packet.
+idle-timeout = "60s"  # [Optional] Default: 60s; >0.
 
 [logging]
-stats-interval = "30s"
-format = "json"
+stats-interval = "30s"  # [Optional] Default: 0s (off); otherwise >=1s.
+format = "json"  # [Optional] Default: text; text | json.
 
 [[forward]]
-name = "dns-udp"
-session = "main"
-network = "udp"
-listen = "127.0.0.1:1053"
-target = "10.77.0.1:53"
-max-flows = 64            # This listener only.
+name = "dns-udp"  # [Required] Unique forward name.
+session = "main"  # [Required] Exact session name, even for one group.
+network = "udp"  # [Optional] Default: tcp; tcp | udp.
+listen = "127.0.0.1:1053"  # [Required] Loopback IP:port.
+target = "10.77.0.1:53"  # [Required] Fixed host:port.
+max-flows = 64  # [Optional] Inherits session.max-flows; udp only, 1..65535.
 
 [[forward]]
-name = "dns-tcp"
-session = "main"
-network = "tcp"
-listen = "127.0.0.1:1053"
-target = "10.77.0.1:53"
-mode = "auto"
+name = "dns-tcp"  # [Required] Unique forward name.
+session = "main"  # [Required] Exact session name, even for one group.
+network = "tcp"  # [Optional] Default: tcp; tcp | udp.
+listen = "127.0.0.1:1053"  # [Required] Loopback IP:port.
+target = "10.77.0.1:53"  # [Required] Fixed host:port.
+mode = "auto"  # [Optional] Inherits session.tcp.mode; built-in: auto; auto | stream | packet.

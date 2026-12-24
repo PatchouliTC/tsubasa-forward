@@ -1,4 +1,7 @@
 # tsubasa-forward v0.4.1 / Tsubasa v1.310.34 / Wire 2 (310-series hubs only).
+# [Required] always set; [One of] choose exactly one credential per session.
+# [Conditional] required for the stated use; [Optional] may be omitted.
+# Defaults below are Forward defaults, not necessarily the example values.
 # Copy to ./config.toml, edit the endpoints, then run: ./tsubasa-forward -check
 # Set FORWARD_JP_PASSWORD and FORWARD_HK_PASSWORD before starting.
 # A standby session can have zero forwards. Keep at least one forward overall.
@@ -7,100 +10,100 @@
 # Both example hubs support streams and use obfs. Replace hosts and targets.
 
 [global]
-max-conns = 64
-max-flows = 64
+max-conns = 64  # [Optional] Default: 128; process-wide, 1..65535.
+max-flows = 64  # [Optional] Default: 128; process-wide, 1..65535.
 
 [logging]
-level = "info"
-format = "json"
-stats-interval = "10s"
+level = "info"  # [Optional] Default: info; debug | info | warn | error.
+format = "json"  # [Optional] Default: text; text | json.
+stats-interval = "10s"  # [Optional] Default: 0s (off); otherwise >=1s.
 
 [defaults]
-startup-timeout = "20s"
-keepalive = "15s"
+startup-timeout = "20s"  # [Optional] Default: 20s; >0.
+keepalive = "15s"  # [Optional] Default: 15s; 0s disables.
 
 [defaults.wire]
-transport = "udp"
-paths = 1
-obfs = true
+transport = "udp"  # [Optional] Default: udp; udp | faketcp | auto.
+paths = 1  # [Optional] Default: 1; 1..16, >1 requires udp.
+obfs = true  # [Optional] Default: false; match the hub.
 
 [defaults.stream]
-window = "8MiB"
-conn-window = "32MiB"
-send-buffer = "8MiB"
-tail-repair = true
+window = "8MiB"  # [Optional] Default: 8MiB; <= conn-window.
+conn-window = "32MiB"  # [Optional] Default: 32MiB.
+send-buffer = "8MiB"  # [Optional] Default: 8MiB.
+tail-repair = true  # [Optional] Default: true.
 
 [defaults.packet]
-mtu = 1380
-reorder = true
+mtu = 1380  # [Optional] Default: 1380 bytes; 1280..1380.
+reorder = true  # [Optional] Default: true.
 
 [defaults.fec]
-enabled = false
+enabled = false  # [Optional] Default: false; Packet FEC, not Stream repair.
 
 [defaults.tcp]
-mode = "auto"
-idle-timeout = "5m"
+mode = "auto"  # [Optional] Default: auto; auto | stream | packet.
+idle-timeout = "5m"  # [Optional] Default: 5m; 0s disables.
 
 [defaults.udp]
-mode = "auto"
-idle-timeout = "60s"
+mode = "auto"  # [Optional] Default: auto; auto | datagram | packet.
+idle-timeout = "60s"  # [Optional] Default: 60s; >0.
 
 # JP: two UDP paths; automatic Packet fallback to an authorized host address.
 [[session]]
-name = "jp"
-server = "jp.example:15300"
-password-env = "FORWARD_JP_PASSWORD"
-required = true
-max-conns = 48
-max-flows = 32
+name = "jp"  # [Required] Unique session name.
+server = "jp.example:15300"  # [Required] Hub host:port.
+password-env = "FORWARD_JP_PASSWORD"  # [One of] Set password-env OR password, never both.
+required = true  # [Optional] Default: true. At least one group must be required.
+max-conns = 48  # [Optional] Inherits global.max-conns; 1..65535.
+max-flows = 32  # [Optional] Inherits global.max-flows; 1..65535.
 
 [session.wire]
-paths = 2
+paths = 2  # [Optional] Inherits defaults.wire.paths; built-in: 1; 1..16, >1 requires udp.
 
 [session.packet]
-tun-addr = "10.77.0.3/24"
+tun-addr = "10.77.0.3/24"  # [Conditional] Required for Packet or auto fallback; omit for streams only.
 
 # Optional means startup may proceed without this hub; credentials are still required.
 # HK: streams-only peer (ips = "none"); one UDP path, no Packet fallback.
 [[session]]
-name = "hk"
-server = "hk.example:15300"
-password-env = "FORWARD_HK_PASSWORD"
-required = false
-startup-timeout = "12s"
-max-conns = 32
-max-flows = 48
+name = "hk"  # [Required] Unique session name.
+server = "hk.example:15300"  # [Required] Hub host:port.
+password-env = "FORWARD_HK_PASSWORD"  # [One of] Set password-env OR password, never both.
+required = false  # [Optional] Default: true. At least one group must be required.
+startup-timeout = "12s"  # [Optional] Inherits defaults.startup-timeout; built-in: 20s; >0.
+max-conns = 32  # [Optional] Inherits global.max-conns; 1..65535.
+max-flows = 48  # [Optional] Inherits global.max-flows; 1..65535.
 
 [session.stream]
-send-buffer = "2MiB"
+send-buffer = "2MiB"  # [Optional] Inherits defaults.stream.send-buffer; built-in: 8MiB.
 
 [session.tcp]
-mode = "stream"
+mode = "stream"  # [Optional] Inherits defaults.tcp.mode; built-in: auto; auto | stream | packet.
 
 [session.udp]
-mode = "datagram"
-idle-timeout = "30s"
+mode = "datagram"  # [Optional] Inherits defaults.udp.mode; built-in: auto; auto | datagram | packet.
+idle-timeout = "30s"  # [Optional] Inherits defaults.udp.idle-timeout; built-in: 60s; >0.
 
 [[forward]]
-name = "jp-web"
-session = "jp"
-network = "tcp"
-listen = "127.0.0.1:18080"
-target = "10.77.0.1:8080"
-max-conns = 16
+name = "jp-web"  # [Required] Unique forward name.
+session = "jp"  # [Required] Exact session name, even for one group.
+network = "tcp"  # [Optional] Default: tcp; tcp | udp.
+listen = "127.0.0.1:18080"  # [Required] Loopback IP:port.
+target = "10.77.0.1:8080"  # [Required] Fixed host:port.
+max-conns = 16  # [Optional] Inherits session.max-conns; tcp only, 1..65535.
 
 [[forward]]
-name = "hk-dns-tcp"
-session = "hk"
-network = "tcp"
-listen = "127.0.0.1:1053"
-target = "10.88.0.1:53"
+name = "hk-dns-tcp"  # [Required] Unique forward name.
+session = "hk"  # [Required] Exact session name, even for one group.
+network = "tcp"  # [Optional] Default: tcp; tcp | udp.
+listen = "127.0.0.1:1053"  # [Required] Loopback IP:port.
+target = "10.88.0.1:53"  # [Required] Fixed host:port.
 
 [[forward]]
-name = "hk-dns-udp"
-session = "hk"
-network = "udp"
-listen = "127.0.0.1:1053"
-target = "10.88.0.1:53"
-idle-timeout = "15s"
-max-flows = 16
+name = "hk-dns-udp"  # [Required] Unique forward name.
+session = "hk"  # [Required] Exact session name, even for one group.
+network = "udp"  # [Optional] Default: tcp; tcp | udp.
+listen = "127.0.0.1:1053"  # [Required] Loopback IP:port.
+target = "10.88.0.1:53"  # [Required] Fixed host:port.
+idle-timeout = "15s"  # [Optional] Inherits session.udp.idle-timeout; built-in: 60s; >0.
+max-flows = 16  # [Optional] Inherits session.max-flows; udp only, 1..65535.

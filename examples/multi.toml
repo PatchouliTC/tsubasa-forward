@@ -1,83 +1,87 @@
 # tsubasa-forward v0.4.1 / Tsubasa v1.310.34 / Wire 2 (310-series hubs only).
+# [Required] always set; [One of] choose exactly one credential per session.
+# [Conditional] required for the stated use; [Optional] may be omitted.
+# Defaults below are Forward defaults, not necessarily the example values.
 # Copy to ./config.toml, edit the endpoints, then run: ./tsubasa-forward -check
 # Three TCP listeners sharing one session. Set TSUBASA_PASSWORD first.
 # All inherit mode = "auto". Each target is a service on the hub itself.
 # See ../DEPLOYMENT.md. Server peers.toml: ips = ["10.77.0.3"].
 [global]
-max-conns = 128
-max-flows = 128
+max-conns = 128  # [Optional] Default: 128; process-wide, 1..65535.
+max-flows = 128  # [Optional] Default: 128; process-wide, 1..65535.
 
 [[session]]
-name = "main"
-password-env = "TSUBASA_PASSWORD"
-server = "hub.example:15300"
-startup-timeout = "20s"
-keepalive = "15s"
+name = "main"  # [Required] Unique session name.
+password-env = "TSUBASA_PASSWORD"  # [One of] Set password-env OR password, never both.
+server = "hub.example:15300"  # [Required] Hub host:port.
+startup-timeout = "20s"  # [Optional] Inherits defaults.startup-timeout; built-in: 20s; >0.
+keepalive = "15s"  # [Optional] Inherits defaults.keepalive; built-in: 15s; 0s disables.
 
 [defaults.wire]
-transport = "udp"  # Multiple paths require UDP.
-paths = 1
-mtu = 1452
-calibrate = true
-pmtu = true
-window = "auto"
-policy = "auto"
-obfs = true  # Must match the server.
+transport = "udp"  # [Optional] Default: udp; udp | faketcp | auto.
+paths = 1  # [Optional] Default: 1; 1..16, >1 requires udp.
+mtu = 1452  # [Optional] Default: 1452 bytes; 1280..65507.
+calibrate = true  # [Optional] Default: true.
+pmtu = true  # [Optional] Default: true; only with calibrate=true.
+window = "auto"  # [Optional] Default: auto; auto | none | 0 | LO-HI.
+policy = "auto"  # [Optional] Default: auto; auto | padup | split.
+obfs = true  # [Optional] Default: false; match the hub.
 
 [defaults.stream]
-max-rate = "none"  # Per-session outbound stream rate, not a process-wide or packet limit.
-tail-repair = true
-window = "8MiB"
-conn-window = "32MiB"
-send-buffer = "8MiB"
+# max-rate caps outbound streams per session, not the process or Packet traffic.
+max-rate = "none"  # [Optional] Default: unlimited; none | 0 | rate such as 40M or 1.5G.
+tail-repair = true  # [Optional] Default: true.
+window = "8MiB"  # [Optional] Default: 8MiB; <= conn-window.
+conn-window = "32MiB"  # [Optional] Default: 32MiB.
+send-buffer = "8MiB"  # [Optional] Default: 8MiB.
 
 [session.packet]
-tun-addr = "10.77.0.3/24"  # Replace with a unique, authorized address.
-mtu = 1380
-timeout = "10s"
-# dns = "10.77.0.1"  # IPv4 DNS server for domain targets over packets.
-reorder = true
-reorder-depth = 256
-reorder-hold = "40ms"
-cc = false
+tun-addr = "10.77.0.3/24"  # [Conditional] Required for Packet or auto fallback; omit for streams only.
+mtu = 1380  # [Optional] Inherits defaults.packet.mtu; built-in: 1380 bytes; 1280..1380.
+timeout = "10s"  # [Optional] Inherits defaults.packet.timeout; built-in: 10s; >0.
+# dns = "10.77.0.1"  # [Conditional] Required for domain targets using Packet or configured fallback.
+reorder = true  # [Optional] Inherits defaults.packet.reorder; built-in: true.
+reorder-depth = 256  # [Optional] Inherits defaults.packet.reorder-depth; built-in: 256; 1..65535, used when reordering.
+reorder-hold = "40ms"  # [Optional] Inherits defaults.packet.reorder-hold; built-in: 40ms; >0, used when reordering.
+cc = false  # [Optional] Inherits defaults.packet.cc; built-in: false; Packet pacing only.
 
 [defaults.fec]
-enabled = false  # Packet FEC is independent of stream repairs.
-gen = 16
-min = 0
-max = 0
-target = 0.001
-harq = true
+enabled = false  # [Optional] Default: false; Packet FEC, not Stream repair.
+gen = 16  # [Optional] Default: 16; 1..1024.
+min = 0  # [Optional] Default: 0; 0..gen.
+max = 0  # [Optional] Default: 0 means gen; otherwise min..gen.
+target = 0.001  # [Optional] Default: 0.001; 0 <= target < 1.
+harq = true  # [Optional] Default: true; requires Packet FEC to take effect.
 
 [defaults.tcp]
-mode = "auto"
-idle-timeout = "5m"
+mode = "auto"  # [Optional] Default: auto; auto | stream | packet.
+idle-timeout = "5m"  # [Optional] Default: 5m; 0s disables.
 
 [logging]
-level = "info"       # debug, info, warn or error
-format = "text"      # text or json
-file = ""            # Empty means stderr.
-connections = false
-stats-interval = "30s"   # 0s to disable; otherwise at least 1s.
+level = "info"  # [Optional] Default: info; debug | info | warn | error.
+format = "text"  # [Optional] Default: text; text | json.
+file = ""  # [Optional] Default: stderr; empty string selects stderr.
+connections = false  # [Optional] Default: false; debug also logs connections.
+stats-interval = "30s"  # [Optional] Default: 0s (off); otherwise >=1s.
 
 [[forward]]
-name = "web"
-session = "main"
-listen = "127.0.0.1:18080"
-target = "10.77.0.1:8080"
-max-conns = 64
+name = "web"  # [Required] Unique forward name.
+session = "main"  # [Required] Exact session name, even for one group.
+listen = "127.0.0.1:18080"  # [Required] Loopback IP:port.
+target = "10.77.0.1:8080"  # [Required] Fixed host:port.
+max-conns = 64  # [Optional] Inherits session.max-conns; tcp only, 1..65535.
 
 [[forward]]
-name = "storage"
-session = "main"
-listen = "127.0.0.1:19000"
-target = "10.77.0.1:9000"
-idle-timeout = "30m"
-max-conns = 16
+name = "storage"  # [Required] Unique forward name.
+session = "main"  # [Required] Exact session name, even for one group.
+listen = "127.0.0.1:19000"  # [Required] Loopback IP:port.
+target = "10.77.0.1:9000"  # [Required] Fixed host:port.
+idle-timeout = "30m"  # [Optional] Inherits session.tcp.idle-timeout; built-in: 5m; 0s disables.
+max-conns = 16  # [Optional] Inherits session.max-conns; tcp only, 1..65535.
 
 [[forward]]
-name = "api"
-session = "main"
-listen = "127.0.0.1:18443"
-target = "10.77.0.1:8443"
-max-conns = 32
+name = "api"  # [Required] Unique forward name.
+session = "main"  # [Required] Exact session name, even for one group.
+listen = "127.0.0.1:18443"  # [Required] Loopback IP:port.
+target = "10.77.0.1:8443"  # [Required] Fixed host:port.
+max-conns = 32  # [Optional] Inherits session.max-conns; tcp only, 1..65535.
