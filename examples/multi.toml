@@ -1,4 +1,5 @@
-# Forward / Tsubasa 310.34 / wire 2. Not for 300/301 servers.
+# tsubasa-forward v0.4.1 / Tsubasa v1.310.34 / Wire 2 (310-series hubs only).
+# Copy to ./config.toml, edit the endpoints, then run: ./tsubasa-forward -check
 # Three TCP listeners sharing one session. Set TSUBASA_PASSWORD first.
 # All inherit mode = "auto". Each target is a service on the hub itself.
 # See ../DEPLOYMENT.md. Server peers.toml: ips = ["10.77.0.3"].
@@ -24,7 +25,7 @@ policy = "auto"
 obfs = true  # Must match the server.
 
 [defaults.stream]
-max-rate = "none"  # Shared outbound stream rate, not a packet limit.
+max-rate = "none"  # Per-session outbound stream rate, not a process-wide or packet limit.
 tail-repair = true
 window = "8MiB"
 conn-window = "32MiB"

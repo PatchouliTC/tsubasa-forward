@@ -1,18 +1,17 @@
-# tsubasa-forward — full reference for wire 2 (not 300/301 servers).
-# Migrating: remove failover and cc-compete. Failover is now automatic;
-# Both removed keys are rejected. For ips = "none" use stream-only.toml instead.
-#
+# tsubasa-forward v0.4.1 / Tsubasa v1.310.34 / Wire 2 (310-series hubs only).
 # Client baseline: Tsubasa 310.34 (github.com/AFK-in-RL/tsubasa v1.310.34).
-# Wire protocol: 2. This is the local library version, NOT the server release.
-# tsubasa-forward has its own version. Run `tsubasa-forward -version` to see both.
+# The library version is local; run ./tsubasa-forward -version to inspect it.
 # Reference: https://github.com/AFK-in-RL/tsubasa/tree/v310.34
 #
-# 1. Copy this example to client.toml. Do not edit the tracked copy with secrets.
-# 2. Replace the server, tunnel address and targets. Delete unused mappings.
-# 3. Check: ./tsubasa-forward -config client.toml -check
-# 4. Start: ./tsubasa-forward -config client.toml
+# 1. Copy to ./config.toml. Replace the hub, tunnel address and targets.
+# 2. Set TSUBASA_PASSWORD. For a peer with ips = "none", use stream-only.toml.
+# 3. Check offline: ./tsubasa-forward -check
+# 4. Start: ./tsubasa-forward  (or use -config PATH for another file).
 #
-# -check is offline: it does not bind ports, resolve hosts or check credentials.
+# -check validates the configuration without binding ports or contacting the hub.
+# -check-runtime also resolves the hub and temporarily binds local ports.
+# For multiple hubs and session-specific overrides see groups.toml.
+# When migrating from v0.3.0, use the new tables; failover and cc-compete are rejected.
 # See ../DEPLOYMENT.md for the matching server and peers.toml (ips = ["10.77.0.3"]).
 # Run only one example at a time; listener ports or peer addresses overlap.
 # TCP prefers Stream and UDP prefers Datagram. Both can fall back to packets.
@@ -144,7 +143,8 @@ stats-interval = "30s"
 
 # Every [[forward]] names its session. No command-line overrides.
 # Limits apply at process, session and mapping scope. Only loopback listeners are allowed.
-# Linux SIGHUP reloads mappings, limits and application logs. Switching an existing mapping to a started group is allowed. Changing credentials,
+# Linux SIGHUP reloads mappings, limits and application logs. You may switch
+# a mapping to another started group. Changing group membership, credentials,
 # wire, stream, packet, FEC or report settings requires restarting the process.
 
 [[forward]]

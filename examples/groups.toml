@@ -1,5 +1,9 @@
-# Forward multi-session example, not accepted by v0.3.0.
-# Save as ./config.toml or select an explicit path with -config.
+# tsubasa-forward v0.4.1 / Tsubasa v1.310.34 / Wire 2 (310-series hubs only).
+# Copy to ./config.toml, edit the endpoints, then run: ./tsubasa-forward -check
+# Set FORWARD_JP_PASSWORD and FORWARD_HK_PASSWORD before starting.
+# A standby session can have zero forwards. Keep at least one forward overall.
+# On Linux, change a forward's session to another started group and send SIGHUP.
+# Existing TCP stays on its original route. Affected UDP flows are retired.
 # Both example hubs support streams and use obfs. Replace hosts and targets.
 
 [global]
@@ -56,6 +60,7 @@ paths = 2
 [session.packet]
 tun-addr = "10.77.0.3/24"
 
+# Optional means startup may proceed without this hub; credentials are still required.
 # HK: streams-only peer (ips = "none"); one UDP path, no Packet fallback.
 [[session]]
 name = "hk"

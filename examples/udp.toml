@@ -1,4 +1,5 @@
-# Forward / Tsubasa 310.34 / wire 2. Not for 300/301 servers.
+# tsubasa-forward v0.4.1 / Tsubasa v1.310.34 / Wire 2 (310-series hubs only).
+# Copy to ./config.toml, edit the endpoints, then run: ./tsubasa-forward -check
 # Forward DNS over UDP and TCP on the same local port.
 # See ../DEPLOYMENT.md. Set TSUBASA_PASSWORD to the matching peer password.
 # Both mappings can fall back to packets. Server peers.toml: ips = ["10.77.0.3"].
