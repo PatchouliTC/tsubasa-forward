@@ -31,15 +31,9 @@ func resolveServers(ctx context.Context, o options) ([]*net.UDPAddr, error) {
 	var servers []*net.UDPAddr
 	for _, ip := range ips {
 		ip = ip.Unmap()
-		if o.transport != "udp" && !ip.Is4() {
-			continue
-		}
 		servers = append(servers, net.UDPAddrFromAddrPort(netip.AddrPortFrom(ip, uint16(pn))))
 	}
 	if len(servers) == 0 {
-		if o.transport != "udp" {
-			return nil, errors.New("auto/faketcp require an IPv4 server")
-		}
 		return nil, errors.New("no server address")
 	}
 	return servers, nil

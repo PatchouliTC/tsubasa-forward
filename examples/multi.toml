@@ -1,4 +1,4 @@
-# tsubasa-forward v0.4.1 / Tsubasa v1.310.34 / Wire 2 (310-series hubs only).
+# tsubasa-forward v0.4.2 / Tsubasa v1.312.25 / Wire 2 (310 and 312 hubs).
 # [Required] always set; [One of] choose exactly one credential per session.
 # [Conditional] required for the stated use; [Optional] may be omitted.
 # Defaults below are Forward defaults, not necessarily the example values.
@@ -19,13 +19,13 @@ keepalive = "15s"  # [Optional] Inherits defaults.keepalive; built-in: 15s; 0s d
 
 [defaults.wire]
 transport = "udp"  # [Optional] Default: udp; udp | faketcp | auto.
-paths = 1  # [Optional] Default: 1; 1..16, >1 requires udp.
+paths = 1  # [Optional] Default: 1; 1..16 per session. Use 312.25 on both ends for auto/faketcp multipath.
 mtu = 1452  # [Optional] Default: 1452 bytes; 1280..65507.
 calibrate = true  # [Optional] Default: true.
 pmtu = true  # [Optional] Default: true; only with calibrate=true.
 window = "auto"  # [Optional] Default: auto; auto | none | 0 | LO-HI.
 policy = "auto"  # [Optional] Default: auto; auto | padup | split.
-obfs = true  # [Optional] Default: false; match the hub.
+obfs = true  # [Optional] Default: false; match older 310 hubs; 312.25 detects it.
 
 [defaults.stream]
 # max-rate caps outbound streams per session, not the process or Packet traffic.

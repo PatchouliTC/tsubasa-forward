@@ -54,9 +54,9 @@ func TestGroups(t *testing.T) {
 func TestGroupErrors(t *testing.T) {
 	for _, bad := range []string{`[defaults.wire]
 transport="auto"
-paths=2`, `[defaults.wire]
+paths=17`, `[defaults.wire]
 transport="faketcp"
-paths=2`, `[defaults.stream]
+paths=0`, `[defaults.stream]
 window="64MiB"`, `[defaults.stream]
 conn-window="4MB"`, `[defaults.stream]
 send-buffer="18446744073709551615GiB"`, `[defaults.fec]
@@ -75,6 +75,20 @@ target="x:1"`} {
 		}
 	}
 }
+func TestMultipathTransportConfig(t *testing.T) {
+	for _, transport := range []string{"udp", "auto", "faketcp"} {
+		body := multi + "[defaults.wire]\ntransport=\"" + transport + "\"\npaths=2\n"
+		o, err := parseArgs("-config", cfgPath(t, body))
+		if err != nil {
+			t.Fatal(transport, err)
+		}
+		cfg, err := o.relayConfig(make([]byte, crypto.PSKSize))
+		if err != nil || cfg.Paths != 2 || cfg.Transport != transport {
+			t.Fatalf("%s: transport=%s paths=%d err=%v", transport, cfg.Transport, cfg.Paths, err)
+		}
+	}
+}
+
 func TestWireConfig(t *testing.T) {
 	o, e := parseArgs("-config", cfgPath(t, multi+`[defaults.wire]
 transport="auto"

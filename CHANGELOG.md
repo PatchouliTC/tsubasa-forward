@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.2 — Tsubasa 312.25
+
+- Update Tsubasa to `v1.312.25` (Go 1.27.5+). Wire 2 and the Forward TOML schema are unchanged. Existing 310 hubs remain compatible.
+- Accept IPv6 hub addresses and multiple paths for `auto` and `faketcp`. Use 312.25 at both ends for the new transport behavior and dedicated UDP Datagram repairs. Delivery is still not guaranteed.
+- Refresh the six TOML examples with defaults and inheritance notes. Linux archives now include a systemd unit for unprivileged UDP transport.
+
 ## v0.4.1 — Tsubasa 310.34
 
 - Update Tsubasa from `v1.310.29` to `v1.310.34` for stream processing improvements. Wire 2 and the v0.4.0 configuration remain unchanged. Existing 310-series hubs do not need a simultaneous upgrade.

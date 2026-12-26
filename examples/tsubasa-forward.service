@@ -1,4 +1,5 @@
-# System service for UDP transport and unprivileged loopback ports.
+# tsubasa-forward v0.4.2 / Tsubasa v1.312.25 / Wire 2.
+# Use UDP transport and unprivileged loopback ports. This unit grants no FakeTCP capabilities.
 # See README.md for first-time setup. Never put passwords in this unit.
 [Unit]
 Description=Tsubasa Forward - local TCP and UDP port forwarding

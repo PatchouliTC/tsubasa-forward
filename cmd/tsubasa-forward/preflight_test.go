@@ -60,8 +60,8 @@ func TestCheckFlagsAndFamilies(t *testing.T) {
 	for _, transport := range []string{"udp", "auto", "faketcp"} {
 		o := options{server: "[::1]:15300"}
 		o.transport = transport
-		_, err := resolveServers(context.Background(), o)
-		if (err == nil) != (transport == "udp") {
+		addresses, err := resolveServers(context.Background(), o)
+		if err != nil || len(addresses) != 1 || addresses[0].String() != o.server {
 			t.Fatalf("%s: %v", transport, err)
 		}
 	}

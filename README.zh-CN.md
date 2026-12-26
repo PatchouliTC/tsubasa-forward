@@ -4,11 +4,11 @@
 
 > **从 v0.3.0 升级：** 客户端配置格式已变更。请一起备份 v0.3.0 程序和配置，参考[新版示例](examples/groups.toml)迁移，执行 `-check` 后再切换。
 
-Forward v0.4.1 内置 Tsubasa `v1.310.34`，沿用 v0.4.0 配置和 Wire 2，无需同步升级 310 系列服务端。
+Forward v0.4.2 内置 Tsubasa `v1.312.25`（Wire 2），沿用 v0.4.x 配置。已有 310 服务端仍可使用；要使用新版传输和 Datagram 修复能力，建议两端都升级至 312.25。
 
 | 服务端版本 | Forward 下载 | 握手协议 |
 | --- | --- | --- |
-| Tsubasa 310.x | [v0.4.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.1) · 正式版 | Wire v2 |
+| Tsubasa 310.x / 312.25 | [v0.4.2](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.2) · 正式版 | Wire v2 |
 | Tsubasa 310.x | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) · 旧配置格式 | Wire v2 |
 | Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · 旧版本（不再维护） | Wire v1 |
 
@@ -22,11 +22,11 @@ Forward v0.4.1 内置 Tsubasa `v1.310.34`，沿用 v0.4.0 配置和 Wire 2，无
 > [!IMPORTANT]
 > **强烈建议使用者阅读[完整参考配置](examples/full-config.toml)，并以配置文件模式（`-config`）运行。** 请将示例复制为 `client.toml`，只保留需要的映射，替换示例地址后再用 `-check` 校验。
 
-首次部署请先看[服务端、Peer 与客户端部署指南](DEPLOYMENT.md)。所有示例都启用 `obfs = true`，服务端与客户端必须一致。服务端保留 `streams = true`，自动回退示例中的 `tun-addr` 必须与服务端授权的 `ips` 匹配。若 Peer 为 `ips = "none"`，请直接使用[纯流示例](examples/stream-only.toml)，不要填写 `tun-addr`。
+首次部署请先看[服务端、Peer 与客户端部署指南](DEPLOYMENT.md)。所有示例都启用 `obfs = true`，310 服务端需匹配此设置，312.25 服务端会按客户端自动识别。服务端保留 `streams = true`，自动回退示例中的 `tun-addr` 必须与服务端授权的 `ips` 匹配。若 Peer 为 `ips = "none"`，请直接使用[纯流示例](examples/stream-only.toml)，不要填写 `tun-addr`。
 
 ## 快速开始
 
-下载发布包后，解压并在解压目录运行，跳过第一行编译命令。仅从源码构建时需要 Go 1.27.3 或更高版本。
+下载发布包后，解压并在解压目录运行，跳过第一行编译命令。仅从源码构建时需要 Go 1.27.5 或更高版本。
 
 ```sh
 go build -o tsubasa-forward ./cmd/tsubasa-forward
@@ -85,7 +85,7 @@ TCP 的 `connection_error` 保留原始 `error`，并新增 `reason`。累计 `f
 
 ## Linux 下用 systemd 常驻运行
 
-[服务单元示例](examples/tsubasa-forward.service)使用非 root 账户，适用于 `transport = "udp"` 和非特权回环端口（如 18080）。一个服务即可运行多个会话组。示例不授予 FakeTCP 所需的额外权限。v0.4.1 原发布包未包含此单元，使用该版本时请从仓库下载示例放到 `examples/` 下。
+[服务单元示例](examples/tsubasa-forward.service)使用非 root 账户，适用于 `transport = "udp"` 和非特权回环端口（如 18080）。一个服务即可运行多个会话组。示例不授予 FakeTCP 所需的额外权限。从 v0.4.2 起，Linux 发布包的 `examples/` 目录内已包含此单元。
 
 首次安装时，在包含 Linux 可执行文件和 `examples/` 的目录执行以下命令。已有同名服务账户或配置时，跳过对应的创建步骤，避免覆盖现有文件。
 
@@ -133,7 +133,7 @@ Linux 下可向运行中的进程发送 `SIGHUP`。解析校验、绑定新端�
 
 ## 发布与下载
 
-在 [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases) 选择对应系统和架构的压缩包，同时下载 `SHA256SUMS`。Linux 下可在同一目录运行 `sha256sum --ignore-missing -c SHA256SUMS` 校验后再解压。v0.4.1 包内含可执行程序、六份配置示例、部署指南、双语文档和许可声明。
+在 [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases) 选择对应系统和架构的压缩包，同时下载 `SHA256SUMS`。Linux 下可在同一目录运行 `sha256sum --ignore-missing -c SHA256SUMS` 校验后再解压。v0.4.2 包内含可执行程序、六份配置示例、部署指南、双语文档和许可声明。
 
 维护者推送 `v0.1.0` 形式的标签后，CI 通过才会发布 Linux、Windows 和 macOS 的 amd64、arm64 构建。`v0.1.0-rc.1` 形式的标签会标记为预发布。普通分支推送及 PR 只执行检查。要在 Linux 本地试打包，请确保 `dist/` 为空，执行 `bash scripts/package.sh v0.1.0`，不会发布到 GitHub。标签只指定客户端版本，不改变 Tsubasa 库版本。
 

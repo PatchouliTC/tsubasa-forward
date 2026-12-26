@@ -4,18 +4,18 @@
 
 > **Upgrading from v0.3.0.** The client configuration has changed. Back up your v0.3.0 binary and configuration together. Start with [the new examples](examples/groups.toml) and run `-check` before switching.
 
-Forward v0.4.1 bundles Tsubasa `v1.310.34`. It accepts v0.4.0 configurations and connects to existing 310-series hubs over Wire 2.
+Forward v0.4.2 bundles Tsubasa `v1.312.25` (Wire 2) and accepts existing v0.4.x configurations. Existing 310 hubs remain compatible; use 312.25 on both ends for the new transport and Datagram repair features.
 
 | Server | Forward download | Wire protocol |
 | --- | --- | --- |
-| Tsubasa 310.x | [v0.4.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.1) · Stable | 2 |
+| Tsubasa 310.x / 312.25 | [v0.4.2](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.4.2) · Stable | 2 |
 | Tsubasa 310.x | [v0.3.0](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.3.0) · Previous configuration format | 2 |
 | Tsubasa 300 / 301 | [v0.2.1](https://github.com/PatchouliTC/tsubasa-forward/releases/tag/v0.2.1) · Legacy (no longer maintained) | 1 |
 
 Check both binaries with `-version` before upgrading. Packet fallback cannot bridge different wire versions.
 
 An independent client built on [Tsubasa](https://github.com/AFK-in-RL/tsubasa).
-This is not an official Tsubasa release. Building from source requires Go 1.27.3 or later.
+This is not an official Tsubasa release. Building from source requires Go 1.27.5 or later.
 
 Forward local TCP connections and UDP datagrams to fixed destinations through
 one or more independent Tsubasa clients. Listeners bind only to loopback. The client needs neither a
@@ -41,7 +41,7 @@ go build -o tsubasa-forward ./cmd/tsubasa-forward
 ./tsubasa-forward -check
 ./tsubasa-forward
 ```
-Replace `hub.example:15300` with a `tsubasa-tun` server running with `-streams -obfs`
+Replace `hub.example:15300` with a `tsubasa-tun` server running with `-streams` (add `-obfs` on 310 hubs for these examples)
 and `10.77.0.1:8080` with a service reachable from that server. Connect your
 application to `127.0.0.1:18080`. In stream mode the server opens a new connection to the
 fixed target. A local connection alone does not confirm that the target is
@@ -107,7 +107,7 @@ Global, group and listener limits all apply. `max-rate` is per session, not a pr
 
 ## Run as a Linux systemd service
 
-The [example unit](examples/tsubasa-forward.service) runs as a dedicated non-root user. It assumes `transport = "udp"` and unprivileged loopback ports such as 18080. One service can run multiple session groups. It does not grant extra privileges for FakeTCP. The original v0.4.1 archives predate this unit; download it from the repository into `examples/` if needed.
+The [example unit](examples/tsubasa-forward.service) runs as a dedicated non-root user. It assumes `transport = "udp"` and unprivileged loopback ports such as 18080. One service can run multiple session groups. It does not grant extra privileges for FakeTCP. Linux archives include the unit under `examples/` from v0.4.2 onward.
 
 For a **first install**, run these commands from the directory containing the Linux binary and `examples/`. Skip account creation or file initialization if they already exist; `install` overwrites existing files.
 
@@ -191,7 +191,7 @@ Process statistics include `goroutines`, cumulative `gc_cycles` and
 
 ## Releases
 
-Download the archive for your OS and CPU from [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases). The v0.4.1 archive contains the executable, six examples, the deployment guide, both READMEs and license notices. Download `SHA256SUMS` alongside the archive. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS` before extracting it.
+Download the archive for your OS and CPU from [GitHub Releases](https://github.com/PatchouliTC/tsubasa-forward/releases). The v0.4.2 archive contains the executable, six examples, the deployment guide, both READMEs and license notices. Download `SHA256SUMS` alongside the archive. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS` before extracting it.
 
 For maintainers: pushing a version tag such as `v0.1.0` runs CI and publishes Linux, Windows and macOS builds for amd64 and arm64. Tags such as `v0.1.0-rc.1` publish a prerelease. Branch pushes and pull requests only run checks. To build archives locally without publishing, run `bash scripts/package.sh v0.1.0` on Linux with an empty `dist/` directory. The tag sets the client version, not the Tsubasa library version.
 

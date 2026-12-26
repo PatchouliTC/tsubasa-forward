@@ -1,4 +1,4 @@
-# tsubasa-forward v0.4.1 / Tsubasa v1.310.34 / Wire 2 (310-series hubs only).
+# tsubasa-forward v0.4.2 / Tsubasa v1.312.25 / Wire 2 (310 and 312 hubs).
 # [Required] always set; [One of] choose exactly one credential per session.
 # [Conditional] required for the stated use; [Optional] may be omitted.
 # Defaults below are Forward defaults, not necessarily the example values.
@@ -7,7 +7,7 @@
 # A standby session can have zero forwards. Keep at least one forward overall.
 # On Linux, change a forward's session to another started group and send SIGHUP.
 # Existing TCP stays on its original route. Affected UDP flows are retired.
-# Both example hubs support streams and use obfs. Replace hosts and targets.
+# Both hubs must support streams. On 310 hubs, enable obfs to match these clients.
 
 [global]
 max-conns = 64  # [Optional] Default: 128; process-wide, 1..65535.
@@ -24,8 +24,8 @@ keepalive = "15s"  # [Optional] Default: 15s; 0s disables.
 
 [defaults.wire]
 transport = "udp"  # [Optional] Default: udp; udp | faketcp | auto.
-paths = 1  # [Optional] Default: 1; 1..16, >1 requires udp.
-obfs = true  # [Optional] Default: false; match the hub.
+paths = 1  # [Optional] Default: 1; 1..16 per session. Use 312.25 on both ends for auto/faketcp multipath.
+obfs = true  # [Optional] Default: false; match older 310 hubs; 312.25 detects it.
 
 [defaults.stream]
 window = "8MiB"  # [Optional] Default: 8MiB; <= conn-window.
@@ -45,6 +45,7 @@ mode = "auto"  # [Optional] Default: auto; auto | stream | packet.
 idle-timeout = "5m"  # [Optional] Default: 5m; 0s disables.
 
 [defaults.udp]
+# With 312.25 on both ends, Datagram can repair losses; delivery and order are not guaranteed.
 mode = "auto"  # [Optional] Default: auto; auto | datagram | packet.
 idle-timeout = "60s"  # [Optional] Default: 60s; >0.
 
@@ -58,7 +59,7 @@ max-conns = 48  # [Optional] Inherits global.max-conns; 1..65535.
 max-flows = 32  # [Optional] Inherits global.max-flows; 1..65535.
 
 [session.wire]
-paths = 2  # [Optional] Inherits defaults.wire.paths; built-in: 1; 1..16, >1 requires udp.
+paths = 2  # [Optional] Inherits defaults.wire.paths; built-in: 1; 1..16 per session. Use 312.25 on both ends for auto/faketcp multipath.
 
 [session.packet]
 tun-addr = "10.77.0.3/24"  # [Conditional] Required for Packet or auto fallback; omit for streams only.

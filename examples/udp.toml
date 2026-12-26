@@ -1,4 +1,4 @@
-# tsubasa-forward v0.4.1 / Tsubasa v1.310.34 / Wire 2 (310-series hubs only).
+# tsubasa-forward v0.4.2 / Tsubasa v1.312.25 / Wire 2 (310 and 312 hubs).
 # [Required] always set; [One of] choose exactly one credential per session.
 # [Conditional] required for the stated use; [Optional] may be omitted.
 # Defaults below are Forward defaults, not necessarily the example values.
@@ -17,12 +17,13 @@ password-env = "TSUBASA_PASSWORD"  # [One of] Set password-env OR password, neve
 server = "hub.example:15300"  # [Required] Hub host:port.
 
 [defaults.wire]
-obfs = true  # [Optional] Default: false; match the hub.
+obfs = true  # [Optional] Default: false; match older 310 hubs; 312.25 detects it.
 
 [session.packet]
 tun-addr = "10.77.0.3/24"  # [Conditional] Required for Packet or auto fallback; omit for streams only.
 
 [defaults.udp]
+# With 312.25 on both ends, Datagram can repair losses; delivery and order are not guaranteed.
 mode = "auto"  # [Optional] Default: auto; auto | datagram | packet.
 idle-timeout = "60s"  # [Optional] Default: 60s; >0.
 

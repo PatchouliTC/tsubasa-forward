@@ -1,10 +1,10 @@
-# tsubasa-forward v0.4.1 / Tsubasa v1.310.34 / Wire 2 (310-series hubs only).
+# tsubasa-forward v0.4.2 / Tsubasa v1.312.25 / Wire 2 (310 and 312 hubs).
 # [Required] always set; [One of] choose exactly one credential per session.
 # [Conditional] required for the stated use; [Optional] may be omitted.
 # Defaults below are Forward defaults, not necessarily the example values.
-# Client baseline: Tsubasa 310.34 (github.com/AFK-in-RL/tsubasa v1.310.34).
+# Client baseline: Tsubasa 312.25 (github.com/AFK-in-RL/tsubasa v1.312.25).
 # The library version is local; run ./tsubasa-forward -version to inspect it.
-# Reference: https://github.com/AFK-in-RL/tsubasa/tree/v310.34
+# Reference: https://github.com/AFK-in-RL/tsubasa/tree/v312.25
 #
 # 1. Copy to ./config.toml. Replace the hub, tunnel address and targets.
 # 2. Set TSUBASA_PASSWORD. For a peer with ips = "none", use stream-only.toml.
@@ -47,10 +47,10 @@ keepalive = "15s"  # [Optional] Inherits defaults.keepalive; built-in: 15s; 0s d
 [defaults.wire]
 # Outer transport, independent of the application's network and forwarding mode.
 # udp | faketcp | auto. Auto starts on UDP. FakeTCP requires OS support and
-# privileges. This client requires an IPv4 server for faketcp and auto.
+# privileges. For auto, use a 312.25 hub listening on both transports.
 transport = "udp"  # [Optional] Default: udp; udp | faketcp | auto.
-# Number of paths per session (1..16); only udp permits more than one.
-paths = 1  # [Optional] Default: 1; 1..16, >1 requires udp.
+# IPv6 hub literals use [address]:port. Paths belong to one session, not separate hubs.
+paths = 1  # [Optional] Default: 1; 1..16 per session. Use 312.25 on both ends for auto/faketcp multipath.
 # Outer payload budget in bytes (1280..65507), not the inner IP interface MTU.
 mtu = 1452  # [Optional] Default: 1452 bytes; 1280..65507.
 # Measure path characteristics after the handshake.
@@ -62,8 +62,8 @@ pmtu = true  # [Optional] Default: true; only with calibrate=true.
 window = "auto"  # [Optional] Default: auto; auto | none | 0 | LO-HI.
 # Handling of packets in that range: auto chooses, padup pads, split fragments.
 policy = "auto"  # [Optional] Default: auto; auto | padup | split.
-# Use the upstream packet obfuscation layer. Must match the server setting.
-obfs = true  # [Optional] Default: false; match the hub.
+# Use the upstream packet obfuscation layer. A 312.25 server detects it per client.
+obfs = true  # [Optional] Default: false; match older 310 hubs; 312.25 detects it.
 
 [defaults.stream]
 # Per-session outbound stream rate budget, not a packet-mode or download limit.
@@ -127,8 +127,9 @@ mode = "auto"  # [Optional] Default: auto; auto | stream | packet.
 idle-timeout = "5m"  # [Optional] Default: 5m; 0s disables.
 
 [defaults.udp]
+# With 312.25 on both ends, Datagram can repair losses; delivery and order are not guaranteed.
 # UDP: auto prefers datagrams; datagram requires them; packet forces IP.
-# Neither path guarantees delivery or order. Oversize datagrams may be dropped.
+# Oversize datagrams may still be dropped.
 mode = "auto"  # [Optional] Default: auto; auto | datagram | packet.
 # Reclaim a UDP flow after this much inactivity in both directions. Must be > 0.
 idle-timeout = "60s"  # [Optional] Default: 60s; >0.

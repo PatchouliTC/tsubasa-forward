@@ -89,7 +89,7 @@ func startClient(parent, boot context.Context, g *sessionPlan, key []byte, serve
 	if err != nil {
 		live.close()
 		if diag.mismatch.Load() && errors.Is(err, context.DeadlineExceeded) {
-			return nil, fmt.Errorf("incompatible wire version: this client requires a Tsubasa 310 hub (Wire %d); Forward v0.2.1 for 300/301 is legacy: %w", crypto.Version, err)
+			return nil, fmt.Errorf("incompatible wire version: this client requires a compatible Tsubasa 310 or 312 hub (Wire %d); Forward v0.2.1 for 300/301 is legacy: %w", crypto.Version, err)
 		}
 		return nil, err
 	}
